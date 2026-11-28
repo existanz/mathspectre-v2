@@ -1,0 +1,40 @@
+{
+    "activeFile": "level1.json",
+    "expandedProjectPaths": [
+        "."
+    ],
+    "fileStates": {
+        "": {
+            "scaleInEditor": 3.1089
+        },
+        "level1.json": {
+            "scale": 0.8,
+            "selectedLayer": 1,
+            "viewCenter": {
+                "x": 1195.625,
+                "y": 840
+            }
+        },
+        "level1.json#base": {
+            "scaleInDock": 1,
+            "scaleInEditor": 3.1
+        },
+        "level1.json.tsj": {
+            "scaleInDock": 1,
+            "scaleInEditor": 1
+        }
+    },
+    "last.imagePath": "/Users/existanz/Documents/VS Codes/mathspectre-v2/src/assets",
+    "map.lastUsedFormat": "json",
+    "openFiles": [
+        "level1.json"
+    ],
+    "project": "mathrpg.tiled-project",
+    "recentFiles": [
+        "level1.json",
+        "level1.json.tsj"
+    ],
+    "tileset.embedInMap": true,
+    "tileset.lastUsedFormat": "json",
+    "tileset.spacing": 1
+}
