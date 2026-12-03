@@ -1,13 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mathspectre-v2</title>
+    <title>Mathspectre II</title>
   </head>
   <body>
-    <div id="app"></div>
+    <main id="app">
+      <header class="masthead">
+        <div><p class="eyebrow">Книга заклинаний</p><h1>Mathspectre <span>II</span></h1></div>
+        <nav id="menu" aria-label="Меню игры"></nav>
+      </header>
+      <div id="hud" aria-label="Состояние героя"></div>
+      <div class="layout">
+        <section class="map-card" aria-label="Игровая карта">
+          <div class="map-heading"><span id="location">Лесная роща</span><span id="map-status"></span></div>
+          <div id="canvas" aria-hidden="true"></div>
+          <div id="controls"></div>
+        </section>
+        <section id="panel" class="panel" aria-label="Действия"></section>
+      </div>
+      <p id="storage" role="status"></p>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
