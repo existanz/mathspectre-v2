@@ -3,11 +3,13 @@ import type Phaser from 'phaser'
 import { battleRules } from './game/battle'
 import { spells, spellDamage, taskFor } from './game/math'
 import type { Attempt, Difficulty, Skill } from './game/math'
-import { numberLine, Question } from './game/question'
+import { compareKeys, helpControl, numberKeys, numberLine, Question } from './game/question'
 import { lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/save'
 import { enemies, spawn, tavern } from './game/world'
 import type { Enemy } from './game/world'
 import type Level1 from './scenes/level1'
+import type Hud from './scenes/hud'
+import type Quiz from './scenes/quiz'
 import type { Arena, Lesson } from './scenes/arena'
 
 type Screen = 'world' | 'battle' | 'tavern' | 'practice'
@@ -39,6 +41,10 @@ export class GameUI {
 
   constructor(game: Phaser.Game) {
     this.game = game
+    game.scene.start('Hud')
+    game.scene.start('Quiz')
+    game.events.on('quiz-action', (action: string) => this.run(action))
+    game.events.on('spell-selected', (skill: Skill) => this.run(skill))
     this.world.setMotion(this.save.motion)
     this.world.sync(this.save.defeated)
     if (this.save.checkpoint) this.world.relocate(this.bedside)
@@ -56,6 +62,8 @@ export class GameUI {
     this.render()
   }
 
+  private get choosingSpell() { return this.screen === 'battle' && this.phase === 'choose' && !this.question && !this.animating }
+  private get quiz() { return this.game.scene.getScene('Quiz') as Quiz }
   private get save() { return this.store.state }
   private get world() { return this.game.scene.getScene('Level1') as Level1 }
   private get bedside() { return { x: tavern.x, y: tavern.y + 1 } }
@@ -222,6 +230,10 @@ export class GameUI {
     if (this.modal.open) {
       if (action === 'close') this.modal.close()
       if (action === 'export') this.exportStats()
+      if (action === 'restart' && this.page === 'settings' &&
+          confirm('Начать игру заново? Прогресс, учебная статистика и настройки будут сброшены.')) {
+        this.restartGame()
+      }
       if (action === 'reset' && confirm('Сбросить учебную статистику?')) {
         this.store.update(save => { save.attempts = [] })
         this.renderModal()
@@ -243,6 +255,9 @@ export class GameUI {
     }
     if (action === 'help' && this.question) this.question.reveal()
     if (action === 'compare' || action === 'add') {
+      const inLesson = this.screen === 'practice' && action === 'add' && !this.question
+      const available = this.choosingSpell && (action === 'compare' || this.save.addition)
+      if (!inLesson && !available) return
       this.notice = ''
       this.startQuestion(action, 'attack')
     }
@@ -285,10 +300,10 @@ export class GameUI {
       })
       this.notice = action === 'deposit' ? 'Монеты и зелья в сейфе.' : 'Монеты и зелья в сумке.'
     }
-    this.render(action !== 'replay')
-    if (action === 'help' || action === 'replay') {
-      get('panel').querySelector<HTMLButtonElement>('[data-action="replay"], [data-action="help"]')?.focus()
-    }
+    const keyboardHelp = (action === 'help' || action === 'replay') &&
+      document.activeElement?.matches('.keyboard-quiz button')
+    this.render(action !== 'replay' && !keyboardHelp)
+    if (keyboardHelp) get('panel').querySelector<HTMLButtonElement>('[data-action="replay"], [data-action="help"]')?.focus()
   }
 
   private editNumber(action: string) {
@@ -296,6 +311,7 @@ export class GameUI {
     if (action === 'submit') { this.submit(this.question.value); return }
     this.question.value = action === 'erase' ? this.question.value.slice(0, -1) :
       (this.question.value + action.slice(6)).slice(0, 2)
+    this.quiz.updateValue(this.question)
     get('answer-value').textContent = this.question.value || '?'
     const submit = get('panel').querySelector<HTMLButtonElement>('[data-action="submit"]')
     if (submit) submit.disabled = !this.question.value
@@ -306,6 +322,8 @@ export class GameUI {
         (event.target as Element | null)?.matches('input, select, textarea')) return
     let action: string | undefined
     if (this.screen === 'world') action = keys[event.key.toLowerCase()] ?? keys[event.key]
+    else if (this.choosingSpell && event.key === '1') action = 'compare'
+    else if (this.choosingSpell && event.key === '2' && this.save.addition) action = 'add'
     else if (this.question?.task.skill === 'compare' && ['<', '=', '>'].includes(event.key)) action = 'answer:' + event.key
     else if (this.question?.task.skill === 'add') {
       if (/^[0-9]$/.test(event.key)) action = 'digit:' + event.key
@@ -321,9 +339,11 @@ export class GameUI {
     const { hp, bag, defeated } = this.save
     const { battle } = this
     const ordinary = enemies.filter(enemy => !enemy.boss && defeated.includes(enemy.id)).length
-    get('hud').innerHTML = `<div class="health"><span>Здоровье</span><strong>${hp} / ${maxHealth}</strong><meter min="0" max="${maxHealth}" value="${hp}"> ${hp} </meter></div>
-      <div><span>Монеты</span><strong>${bag.coins}</strong></div><div><span>Зелья</span><strong>${bag.potions}</strong></div>
-      <div><span>Страницы</span><strong>${this.save.addition ? 2 : 1} / 2</strong></div>`
+    const hud = this.game.scene.getScene('Hud') as Hud
+    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, addition: this.save.addition, choosingSpell: this.choosingSpell })
+    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${this.save.addition ? 2 : 1} из 2.`
+    if (get('hud').textContent !== summary) get('hud').textContent = summary
+    this.quiz.show(this.question, this.phase === 'guard', this.save.motion)
     get('location').textContent = battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : 'Лесная роща'
     get('map-status').textContent = battle ? `${battle.enemy.name} · ${battle.hp} / ${battle.rules.hp} здоровья` : this.screen === 'practice' ? 'Практика сложения' : `Враги ${ordinary} / 3`
     get('storage').textContent = this.store.available ? 'Прогресс хранится в этом браузере.' : 'Браузер не смог сохранить прогресс. Он доступен до закрытия страницы.'
@@ -337,8 +357,7 @@ export class GameUI {
     get('panel').innerHTML = this.panelContent()
     get('panel').setAttribute('aria-busy', String(this.animating))
     for (const control of get('menu').querySelectorAll('button')) control.disabled = this.animating
-    get('panel').classList.toggle('no-motion', !this.save.motion)
-    if (focus) get('panel').querySelector<HTMLElement>('[tabindex="-1"]')?.focus()
+    if (focus) get('panel').querySelector<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true })
   }
 
   private panelContent() {
@@ -371,31 +390,38 @@ export class GameUI {
     if (this.animating) return header('Поединок', title) + '<p>Заклинание в полёте…</p>'
     if (this.question) return header(practice ? 'Урок' : this.phase === 'guard' ? 'Защита' : 'Твой ход', title) + note + this.questionContent() + leave
     return `${header(practice ? 'Урок' : 'Поединок', title)}${note}<p>${practice ? 'Попробуй ещё один пример.' : 'Какое заклинание применить?'}</p>
-      <div class="actions">${!practice ? button('compare', spells.compare.name + ' · сравнение', false, true) : ''}
-      ${practice || this.save.addition ? button('add', practice ? 'Следующий пример' : spells.add.name + ' · сложение', false, practice) : ''}
-      ${leave}</div>`
+      ${practice ? button('add', 'Следующий пример', false, true) : `<div class="keyboard-spells" aria-label="Заклинания">
+        ${button('compare', spells.compare.name + ' · сравнение')}
+        ${this.save.addition ? button('add', spells.add.name + ' · сложение') : ''}
+      </div>`}
+      ${leave}`
   }
 
   private questionContent() {
     const { task, help, value } = this.question!
     const guard = this.phase === 'guard'
     const compare = task.skill === 'compare'
-    const keys = ['&lt;', '=', '&gt;']
-    return `<div class="task">
-      <div class="equation" aria-label="${task.a} ${compare ? 'сравнить с' : 'плюс'} ${task.b}">
-        ${compare ? `${task.a} <span>?</span> ${task.b}` : `${task.a} + ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}
-      </div>
-      <div class="${compare ? 'compare-keys' : 'keypad'}">
-        ${compare ? keys.map(sign => button('answer:' + sign, sign, false, true)).join('') :
-          ['1','2','3','4','5','6','7','8','9','erase','0','submit'].map(key =>
-            key === 'erase' ? `<button data-action="erase" type="button" aria-label="Стереть цифру">⌫</button>` :
-            key === 'submit' ? `<button data-action="submit" class="primary" type="button" aria-label="Проверить" ${value ? '' : 'disabled'}>✓</button>` :
-            button('digit:' + key, key)).join('')}
-      </div>
-      ${guard ? '' : `${help ? numberLine(task, help, this.save.motion) : ''}
-        <div class="help-actions">${help < 2 ? button('help', help ? 'Показать шаги' : 'Подсказка') : ''}
-        ${help === 2 ? button('replay', 'Повторить объяснение') : ''}</div>`}
+    const line = numberLine(task)
+    const helper = helpControl(help)
+    const escape = (text: string) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    return `<div class="keyboard-quiz" aria-label="Задание">
+      <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} + ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
+      ${(compare ? compareKeys : numberKeys).map(key =>
+        button(escape(key.action), escape('accessible' in key && typeof key.accessible === 'string' ? key.accessible : key.label), key.action === 'submit' && !value)
+      ).join('')}
+      ${guard ? '' : `${help ? `<p>${escape(line.instruction)} ${help === 2 ? escape(line.result) : ''}</p>` : ''}
+        ${button(helper.action, helper.label)}`}
       </div>`
+  }
+
+  private restartGame() {
+    this.store.reset()
+    this.lastQuestion = undefined
+    this.phase = 'choose'
+    this.modal.close()
+    this.world.setMotion(this.save.motion)
+    this.returnWorld('Началась новая игра.', true)
+    this.render(true)
   }
 
   private renderModal() {
@@ -407,7 +433,8 @@ export class GameUI {
           `<option value="${id}" ${id === this.save.difficulty ? 'selected' : ''}>${name}</option>`).join('')}
       </select></label><p>Новые настройки применятся к следующим заданиям и боям.</p>
       <label class="check"><input id="motion" type="checkbox" ${this.save.motion ? 'checked' : ''}> Анимировать персонажей, заклинания и шаги на прямой</label>
-      <label>Громкость звуков <input id="sound-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.soundVolume * 100)}"></label>`}`
+      <label>Громкость звуков <input id="sound-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.soundVolume * 100)}"></label>
+      ${button('restart', 'Начать игру заново')}`}`
   }
 
   private statsContent() {

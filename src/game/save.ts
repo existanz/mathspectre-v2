@@ -49,8 +49,17 @@ export class SaveStore {
     const next = structuredClone(this.state)
     change(next)
     this.state = next
+    this.persist()
+  }
+
+  reset() {
+    this.state = fresh()
+    this.persist()
+  }
+
+  private persist() {
     try {
-      localStorage.setItem(key, JSON.stringify(next))
+      localStorage.setItem(key, JSON.stringify(this.state))
       this.available = true
     } catch { this.available = false }
   }

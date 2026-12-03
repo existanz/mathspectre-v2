@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { enemies, mapColumns, mapRows, routeTo, spawn, tavern, walkable } from '../game/world'
 import type { Point } from '../game/world'
+import { hudHeight } from './hud'
 import { preloadSounds } from './audio'
 import { lodge, paintWorld, preloadArt, tileSize, viewHeight, viewWidth } from './art'
 import { character, prepareSprites, preloadSprites, setIdle } from './sprites'
@@ -44,12 +45,12 @@ export default class Level1 extends Phaser.Scene {
     this.hero = character(this, 'hero', center(this.position.x), center(this.position.y), this.motion).setDepth(2)
     const camera = this.cameras.main
     const lerp = this.motion ? .2 : 1
-    camera.setBounds(0, 0, width, height)
+    camera.setBounds(0, -hudHeight, width, height + hudHeight)
     camera.startFollow(this.hero, true, lerp, lerp)
-    camera.setDeadzone(viewWidth - tileSize * 6, viewHeight - tileSize * 5)
+    camera.setDeadzone(viewWidth - tileSize * 6, viewHeight - hudHeight - tileSize * 4)
     this.sync(this.defeated)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.blocked) return
+      if (this.blocked || pointer.y < hudHeight) return
       const { x, y } = camera.getWorldPoint(pointer.x, pointer.y)
       const activeEnemies = enemies.filter(enemy => !this.defeated.includes(enemy.id))
       const enemy = activeEnemies.find(actor => this.labels.get(actor.id)?.getBounds().contains(x, y))

@@ -1,4 +1,7 @@
 import Level1 from './level1'
 import { Arena, Lesson } from './arena'
 
-export const scenes = [Level1, Arena, Lesson]
+import Hud from './hud'
+import Quiz from './quiz'
+
+export const scenes = [Level1, Arena, Lesson, Hud, Quiz]

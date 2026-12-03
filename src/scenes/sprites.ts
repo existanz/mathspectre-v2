@@ -45,7 +45,15 @@ export function setIdle(sprite: Phaser.GameObjects.Sprite, motion: boolean) {
   else sprite.stop().setFrame(characters.indexOf(sprite.name as Character) * framesPerRow)
 }
 
+function effectFrame(kind: Effect) {
+  return effects.indexOf(kind) * framesPerRow
+}
+
+export function spellIcon(scene: Phaser.Scene, kind: Effect, x: number, y: number) {
+  return scene.add.image(x, y, 'spells', effectFrame(kind))
+}
+
 export function spellEffect(scene: Phaser.Scene, kind: Effect, x: number, y: number) {
-  return scene.add.sprite(x, y, 'spells', effects.indexOf(kind) * framesPerRow)
+  return scene.add.sprite(x, y, 'spells', effectFrame(kind))
     .setDepth(1).setScale(2).play(kind + '-effect')
 }

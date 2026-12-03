@@ -30,22 +30,31 @@ export class Question {
   }
 }
 
-export function numberLine({ a, b, skill }: Task, help: Help, motion: boolean): string {
+export function numberLine({ a, b, skill }: Task) {
   const end = skill === 'add' ? a + b : b
   const instruction = skill === 'add'
     ? `Начни на ${a}. Сделай ${b} шагов вправо. Считай переходы между отметками.`
     : `Начни на ${a}. Найди ${b}. Какое число находится правее?`
-  const marks = Array.from({ length: 11 }, (_, i) => {
-    const onPath = help === 2 && i >= Math.min(a, end) && i <= Math.max(a, end)
-    const endpoint = help === 2 && i === end
-    const classes = [i === a ? 'start' : '', onPath ? 'path' : '', endpoint ? 'end' : ''].join(' ')
-    const delay = motion && onPath ? Math.abs(i - a) * 145 : 0
-    return `<span class="${classes}" style="--delay:${delay}ms"><i></i>${i}</span>`
-  }).join('')
   const result = skill === 'add'
     ? `${b === 0 ? 'Шагов нет. ' : ''}Остановка на отметке ${end}.`
     : a === b ? 'Числа стоят на одной отметке. Выбери =.'
-      : `${Math.max(a, b)} правее ${Math.min(a, b)}. Выбери ${answerFor({ a, b, skill }) === '<' ? '&lt;' : '&gt;'}.`
-  return `<div class="hint"><p>${instruction}</p><div class="line" aria-hidden="true">${marks}</div>
-    ${help === 2 ? `<p>${result}</p>` : ''}</div>`
+      : `${Math.max(a, b)} правее ${Math.min(a, b)}. Выбери ${answerFor({ a, b, skill })}.`
+  return { start: a, end, instruction, result }
+}
+
+export const compareKeys = [
+  { label: '<', action: 'answer:<' },
+  { label: '=', action: 'answer:=' },
+  { label: '>', action: 'answer:>' },
+]
+
+export const numberKeys = [
+  { label: '1', action: 'digit:1' }, { label: '2', action: 'digit:2' }, { label: '3', action: 'digit:3' }, { label: '⌫', action: 'erase', accessible: 'Стереть цифру' },
+  { label: '4', action: 'digit:4' }, { label: '5', action: 'digit:5' }, { label: '6', action: 'digit:6' }, { label: '0', action: 'digit:0' },
+  { label: '7', action: 'digit:7' }, { label: '8', action: 'digit:8' }, { label: '9', action: 'digit:9' }, { label: '✓', action: 'submit', accessible: 'Проверить' },
+]
+
+export function helpControl(help: Help) {
+  if (help === 2) return { action: 'replay', label: 'Повторить объяснение' }
+  return { action: 'help', label: help === 1 ? 'Показать шаги' : 'Подсказка' }
 }
