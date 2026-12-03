@@ -8,6 +8,8 @@ import { lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/sa
 import { enemies, spawn, tavern } from './game/world'
 import type { Enemy } from './game/world'
 import type Level1 from './scenes/level1'
+import type Actions from './scenes/actions'
+import type { CanvasAction } from './scenes/actions'
 import type Hud from './scenes/hud'
 import type Quiz from './scenes/quiz'
 import type { Arena, Lesson } from './scenes/arena'
@@ -43,6 +45,8 @@ export class GameUI {
     this.game = game
     game.scene.start('Hud')
     game.scene.start('Quiz')
+    game.scene.start('Actions')
+    game.events.on('canvas-action', (action: string) => this.run(action))
     game.events.on('quiz-action', (action: string) => this.run(action))
     game.events.on('spell-selected', (skill: Skill) => this.run(skill))
     this.world.setMotion(this.save.motion)
@@ -64,6 +68,10 @@ export class GameUI {
 
   private get choosingSpell() { return this.screen === 'battle' && this.phase === 'choose' && !this.question && !this.animating }
   private get quiz() { return this.game.scene.getScene('Quiz') as Quiz }
+  private get canHeal() {
+    return (this.screen === 'world' || this.screen === 'tavern') && this.save.bag.potions > 0 && this.save.hp < maxHealth
+  }
+
   private get save() { return this.store.state }
   private get world() { return this.game.scene.getScene('Level1') as Level1 }
   private get bedside() { return { x: tavern.x, y: tavern.y + 1 } }
@@ -267,7 +275,7 @@ export class GameUI {
       this.question = undefined
       this.animateCast('enemy', 'hit', () => this.takeHit('Герой отступил.', undefined, true))
     }
-    if (action === 'heal' && this.save.bag.potions && this.save.hp < maxHealth) {
+    if (action === 'heal' && this.canHeal) {
       this.store.update(save => {
         save.bag.potions--
         save.hp = Math.min(maxHealth, save.hp + 16)
@@ -340,10 +348,18 @@ export class GameUI {
     const { battle } = this
     const ordinary = enemies.filter(enemy => !enemy.boss && defeated.includes(enemy.id)).length
     const hud = this.game.scene.getScene('Hud') as Hud
-    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, addition: this.save.addition, choosingSpell: this.choosingSpell })
+    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, addition: this.save.addition, choosingSpell: this.choosingSpell, canHeal: this.canHeal })
     const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${this.save.addition ? 2 : 1} из 2.`
     if (get('hud').textContent !== summary) get('hud').textContent = summary
     this.quiz.show(this.question, this.phase === 'guard', this.save.motion)
+    const actions = this.canvasActions()
+    const actionScene = this.game.scene.getScene('Actions') as Actions
+    const safe = `В сейфе · монеты ${this.save.safe.coins}, зелья ${this.save.safe.potions}`
+    actionScene.show({
+      screen: this.screen, question: !!this.question,
+      notice: this.animating ? 'Заклинание в полёте…' : this.notice,
+      actions, safe,
+    })
     get('location').textContent = battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : 'Лесная роща'
     get('map-status').textContent = battle ? `${battle.enemy.name} · ${battle.hp} / ${battle.rules.hp} здоровья` : this.screen === 'practice' ? 'Практика сложения' : `Враги ${ordinary} / 3`
     get('storage').textContent = this.store.available ? 'Прогресс хранится в этом браузере.' : 'Браузер не смог сохранить прогресс. Он доступен до закрытия страницы.'
@@ -354,47 +370,46 @@ export class GameUI {
         <div class="directions" aria-label="Движение">${[['left', 'Влево', '←'], ['up', 'Вверх', '↑'], ['down', 'Вниз', '↓'], ['right', 'Вправо', '→']].map(([key, title, symbol]) =>
           `<button type="button" data-action="${key}" aria-label="${title}">${symbol}</button>`).join('')}</div>` : ''
     }
-    get('panel').innerHTML = this.panelContent()
+    get('panel').innerHTML = this.panelContent(actions, safe)
     get('panel').setAttribute('aria-busy', String(this.animating))
     for (const control of get('menu').querySelectorAll('button')) control.disabled = this.animating
     if (focus) get('panel').querySelector<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true })
   }
 
-  private panelContent() {
-    const note = this.notice ? `<p class="notice" role="status">${this.notice}</p>` : ''
-    const header = (label: string, title: string) => `<p class="eyebrow">${label}</p><h2 tabindex="-1">${title}</h2>`
-    if (this.screen === 'world') {
-      const goal = this.save.addition
-        ? this.save.tutorialPending ? 'Открой урок и попробуй новое заклинание.' : 'Обе страницы найдены. Можно потренировать сложение или завершить бои в роще.'
-        : 'Найди Хранителя рощи. Он знает, где пропавшая страница книги Магистра.'
-      return `${header('Путешествие', 'Пропавшая страница')}${note}<p>${goal}</p>
-        <p>Подойди к духу, чтобы начать поединок, или зайди в таверну.</p>
-        <div class="actions">${this.save.addition ? button('practice', 'Урок сложения', false, true) : ''}
-        ${button('heal', 'Выпить зелье · +16 здоровья', !this.save.bag.potions || this.save.hp >= maxHealth)}</div>`
-    }
+  private canvasActions(): CanvasAction[] {
+    if (this.animating) return []
     if (this.screen === 'tavern') {
       const { bag, safe, checkpoint, hp } = this.save
-      return `${header('Таверна', 'Тёплый очаг')}${note}<div class="actions">
-        ${button('buy', `Купить зелье · ${potionCost} монеты`, bag.coins < potionCost)}
-        ${button('heal', 'Выпить зелье · +16 здоровья', !bag.potions || hp >= maxHealth)}
-        ${button('bed', checkpoint ? 'Отдохнуть и сохраниться' : `Снять комнату и сохраниться · ${roomCost} монеты`, !checkpoint && bag.coins < roomCost)}
-        ${button('rest', 'Отдохнуть у очага бесплатно', hp >= maxHealth)}
-        </div><p>В сейфе · монеты ${safe.coins}, зелья ${safe.potions}</p><div class="tavern-safe">
-        ${button('deposit', 'Убрать в сейф', !bag.coins && !bag.potions)}
-        ${button('withdraw', 'Забрать из сейфа', !safe.coins && !safe.potions)}</div>
-        ${button('leave', 'Вернуться в рощу', false, true)}`
+      return [
+        { id: 'buy', label: `Купить зелье · ${potionCost} монеты`, disabled: bag.coins < potionCost },
+        { id: 'bed', label: checkpoint ? 'Сохраниться в комнате' : `Снять комнату · ${roomCost} монеты`, disabled: !checkpoint && bag.coins < roomCost },
+        { id: 'rest', label: 'Отдохнуть у очага', disabled: hp >= maxHealth },
+        { id: 'deposit', label: 'Убрать в сейф', disabled: !bag.coins && !bag.potions },
+        { id: 'withdraw', label: 'Забрать из сейфа', disabled: !safe.coins && !safe.potions },
+        { id: 'leave', label: 'Вернуться в рощу' },
+      ]
     }
-    const practice = this.screen === 'practice'
-    const title = practice ? 'Луч суммы' : this.battle!.enemy.name
-    const leave = practice ? button('leave', 'Вернуться в рощу') : button('flee', 'Отступить')
-    if (this.animating) return header('Поединок', title) + '<p>Заклинание в полёте…</p>'
-    if (this.question) return header(practice ? 'Урок' : this.phase === 'guard' ? 'Защита' : 'Твой ход', title) + note + this.questionContent() + leave
-    return `${header(practice ? 'Урок' : 'Поединок', title)}${note}<p>${practice ? 'Попробуй ещё один пример.' : 'Какое заклинание применить?'}</p>
-      ${practice ? button('add', 'Следующий пример', false, true) : `<div class="keyboard-spells" aria-label="Заклинания">
+    if (this.screen === 'battle') return [{ id: 'flee', label: 'Отступить' }]
+    if (this.screen === 'practice') {
+      const leave = { id: 'leave', label: 'В рощу' }
+      return this.question ? [leave] : [{ id: 'add', label: 'Следующий пример' }, leave]
+    }
+    return this.save.addition ? [{ id: 'practice', label: 'Урок сложения' }] : []
+  }
+
+  private panelContent(actions: CanvasAction[], safe: string) {
+    const title = this.screen === 'tavern' ? 'Таверна' : this.battle?.enemy.name ??
+      (this.screen === 'practice' ? 'Урок сложения' : 'Лесная роща')
+    const note = this.notice ? `<p role="status">${this.notice}</p>` : ''
+    return `<h2 tabindex="-1">${title}</h2>${note}
+      ${this.screen === 'tavern' ? `<p>${safe}</p>` : ''}
+      ${this.choosingSpell ? `<div class="keyboard-spells" aria-label="Заклинания">
         ${button('compare', spells.compare.name + ' · сравнение')}
         ${this.save.addition ? button('add', spells.add.name + ' · сложение') : ''}
-      </div>`}
-      ${leave}`
+      </div>` : ''}
+      ${this.question ? this.questionContent() : ''}
+      ${actions.map(action => button(action.id, action.label, action.disabled)).join('')}
+      ${this.canHeal ? button('heal', 'Выпить зелье · +16 здоровья') : ''}`
   }
 
   private questionContent() {

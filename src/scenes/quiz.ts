@@ -33,6 +33,7 @@ export default class Quiz extends Phaser.Scene {
     const center = guard ? viewWidth / 2 : 207
     this.drawn.add(this.add.rectangle(14, hudHeight + 10, 740, 341, 0x132122, .96)
       .setOrigin(0).setStrokeStyle(2, 0x566d65))
+    if (guard) this.text(center, 91, 'Отрази удар', 24).setOrigin(.5)
     this.equation = this.text(center, compare ? 142 : 112, '', 50, accent).setOrigin(.5)
     if (compare) {
       compareKeys.forEach(({ label, action }, i) => this.key(center + (i - 1) * 112, 262, 102, 96, label, action, 49))
@@ -48,7 +49,7 @@ export default class Quiz extends Phaser.Scene {
     if (!guard) {
       if (question.help) this.drawLine(question, motion)
       const { action, label } = helpControl(question.help)
-      this.key(569, 350, 322, 65, label, action, 24)
+      this.key(569, 342, 322, 61, label, action, 24)
     }
   }
 

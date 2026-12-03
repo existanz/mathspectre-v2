@@ -9,6 +9,7 @@ interface HudState {
   potions: number
   addition: boolean
   choosingSpell: boolean
+  canHeal: boolean
 }
 
 export const hudHeight = 52
@@ -32,6 +33,7 @@ export default class Hud extends Phaser.Scene {
   private state?: HudState
   private values: Phaser.GameObjects.Text[] = []
   private healthFill?: Phaser.GameObjects.Rectangle
+  private potionButton?: Phaser.GameObjects.Rectangle
   private choices = new Map<Skill, Phaser.GameObjects.Container>()
 
   constructor() { super('Hud') }
@@ -40,6 +42,10 @@ export default class Hud extends Phaser.Scene {
     this.add.rectangle(20, 27, healthWidth, 32, 0x141d20, .74)
       .setOrigin(0, .5).setStrokeStyle(2, 0x10191a, .9)
     this.healthFill = this.add.rectangle(20, 27, healthWidth, 32).setOrigin(0, .5)
+    this.potionButton = this.add.rectangle(416, 5, 107, 44, 0x263936, 0).setOrigin(0)
+    this.potionButton.on('pointerover', () => this.potionButton?.setFillStyle(0x466763, .8))
+    this.potionButton.on('pointerout', () => this.potionButton?.setFillStyle(0x263936, .55))
+    this.potionButton.on('pointerdown', () => this.game.events.emit('canvas-action', 'heal'))
     this.drawIcons()
     const value = (x: number) => this.text(x, 27, '', 27, '#fff3da')
       .setOrigin(0, .5).setStroke('#10191a', 5)
@@ -68,6 +74,8 @@ export default class Hud extends Phaser.Scene {
       else background.disableInteractive()
     }
     if (!state) return
+    if (state.canHeal) this.potionButton?.setInteractive({ useHandCursor: true }).setFillStyle(0x263936, .55)
+    else this.potionButton?.disableInteractive().setFillStyle(0x263936, 0)
     const labels = [state.hp + ' / ' + maxHealth, String(state.coins), String(state.potions), (state.addition ? '2' : '1') + ' / 2']
     this.values.forEach((value, i) => value.setText(labels[i]))
     const ratio = Phaser.Math.Clamp(state.hp / maxHealth, 0, 1)

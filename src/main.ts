@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import './style.css'
 import { scenes } from './scenes'
 import { GameUI } from './ui'
+import { bindFullscreen } from './fullscreen'
 import { viewHeight, viewWidth } from './scenes/art'
 
 new Phaser.Game({
@@ -12,5 +13,8 @@ new Phaser.Game({
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: scenes,
-  callbacks: { postBoot: game => new GameUI(game) },
+  callbacks: { postBoot: game => {
+    new GameUI(game)
+    bindFullscreen(game.scale)
+  } },
 })

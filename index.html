@@ -14,11 +14,18 @@
       <p id="hud" aria-live="polite"></p>
       <div class="layout">
         <section class="map-card" aria-label="Игровая карта">
-          <div class="map-heading"><span id="location">Лесная роща</span><span id="map-status"></span></div>
-          <div id="canvas" aria-hidden="true"></div>
+          <div class="map-heading">
+            <span id="location">Лесная роща</span>
+            <span id="map-status"></span>
+            <button type="button" id="enter-fullscreen" aria-controls="stage" aria-expanded="false">На весь экран</button>
+          </div>
+          <div id="stage">
+            <div id="canvas" aria-hidden="true"></div>
+            <button type="button" id="exit-fullscreen" aria-label="Выйти из полноэкранного режима" title="Выйти из полноэкранного режима" hidden>×</button>
+          </div>
           <div id="controls"></div>
         </section>
-        <section id="panel" class="panel" aria-label="Действия"></section>
+        <section id="panel" class="keyboard-panel" aria-label="Действия"></section>
       </div>
       <p id="storage" role="status"></p>
     </main>

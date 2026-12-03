@@ -36,7 +36,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 [tabindex="-1"]:focus { outline: none; }
 .primary { background: #ebc88c; color: #251e16; border-color: #ebc88c; font-weight: 700; }
 .primary:hover:not(:disabled) { background: #ffdda5; }
-#hud, .keyboard-spells:not(:focus-within), .keyboard-quiz:not(:focus-within) {
+#hud, .keyboard-panel:not(:has(button:focus)) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -45,25 +45,43 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.keyboard-spells:focus-within, .keyboard-quiz:focus-within { display: flex; flex-wrap: wrap; gap: 8px; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(305px, 345px); gap: 16px; align-items: start; }
-.map-card, .panel, dialog { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; }
+.keyboard-panel:has(button:focus), .keyboard-spells, .keyboard-quiz {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.keyboard-panel:has(button:focus) { margin-top: 10px; }
+.map-card, dialog { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; }
 .map-card { overflow: hidden; }
 .map-heading { min-height: 48px; padding: 9px 16px; font-weight: 700; }
-#map-status { font-weight: 400; color: var(--muted); text-align: right; font-size: .875rem; }
+#map-status { margin-left: auto; font-weight: 400; color: var(--muted); text-align: right; font-size: .875rem; }
+#stage { position: relative; }
+#stage:is(:fullscreen, .expanded) {
+  width: 100%;
+  height: 100%;
+  background: #10191a;
+}
+#stage.expanded { position: fixed; inset: 0; z-index: 20; height: 100dvh; }
+body:has(#stage.expanded) { overflow: hidden; }
+#stage:is(:fullscreen, .expanded) #canvas { height: 100%; aspect-ratio: auto; background: transparent; }
+#exit-fullscreen {
+  position: absolute;
+  top: max(4px, env(safe-area-inset-top));
+  right: max(4px, env(safe-area-inset-right));
+  z-index: 1;
+  width: 44px;
+  padding: 0;
+  background: #192526e8;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+#enter-fullscreen { white-space: nowrap; }
 #canvas { width: 100%; aspect-ratio: 24 / 13; position: relative; background: #243834; overflow: hidden; }
 #canvas canvas { display: block; image-rendering: pixelated; touch-action: none; }
 #controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: .85rem; padding: 10px 14px; }
 #controls:empty { display: none; }
 .directions { display: flex; gap: 6px; }
 .directions button { min-width: 44px; padding-inline: 8px; font-size: 1.2rem; }
-.panel { padding: 20px; min-height: 255px; }
-.panel > * + * { margin-top: 13px; }
-.panel .eyebrow + h2 { margin-top: 0; }
-.panel p:not(.eyebrow) { color: var(--muted); }
-.notice { padding: 9px 11px; border-left: 3px solid #b6cba3; background: #263838; border-radius: 4px; }
-.actions { display: grid; gap: 8px; }
-.actions button { text-align: left; }
 #storage { color: var(--muted); font-size: .8rem; margin-top: 13px; }
 dialog { width: min(540px, calc(100% - 24px)); padding: 20px; color: inherit; }
 dialog::backdrop { background: #080f11c9; }
@@ -72,11 +90,8 @@ dialog label { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
 .stats > div { padding: 12px; background: #233233; border-radius: 8px; }
 .stats h3 { color: var(--gold); margin-bottom: 5px; }
-@media (max-width: 875px) {
-  .layout { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 480px) {
   #app { width: calc(100% - 20px); padding-top: 15px; }
   .masthead { margin-bottom: 15px; }
-  .panel { padding: 14px; }
+  .map-heading { flex-wrap: wrap; }
 }
