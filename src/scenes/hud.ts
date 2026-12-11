@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import type { Skill } from '../game/math'
 import { maxHealth } from '../game/save'
 import { spellIcon } from './sprites'
+import { viewWidth } from './art'
 
 interface HudState {
   hp: number
@@ -50,6 +51,7 @@ export default class Hud extends Phaser.Scene {
     const value = (x: number) => this.text(x, 27, '', 27, '#fff3da')
       .setOrigin(0, .5).setStroke('#10191a', 5)
     this.values = [value(20 + healthWidth / 2).setOrigin(.5), value(304), value(459), value(615)]
+    this.createFullscreenButton()
     this.refresh()
   }
 
@@ -80,6 +82,36 @@ export default class Hud extends Phaser.Scene {
     this.values.forEach((value, i) => value.setText(labels[i]))
     const ratio = Phaser.Math.Clamp(state.hp / maxHealth, 0, 1)
     this.healthFill.setDisplaySize(healthWidth * ratio, 32).setFillStyle(healthColor(ratio))
+  }
+
+  private createFullscreenButton() {
+    const x = viewWidth - 30
+    const y = 27
+    const button = this.add.rectangle(x, y, 44, 44, 0x263936, .8)
+      .setStrokeStyle(2, 0x82968a).setInteractive({ useHandCursor: true })
+    const icon = this.add.graphics({ x, y })
+    const draw = (active: boolean) => {
+      icon.clear().lineStyle(3, 0xffe6b3)
+      for (const dx of [-1, 1]) {
+        for (const dy of [-1, 1]) {
+          const outer = active ? 5 : 12
+          const inner = active ? 12 : 5
+          icon.beginPath().moveTo(inner * dx, outer * dy)
+            .lineTo(outer * dx, outer * dy).lineTo(outer * dx, inner * dy).strokePath()
+        }
+      }
+    }
+    draw(false)
+    button.on('pointerover', () => button.setFillStyle(0x466763))
+    button.on('pointerout', () => button.setFillStyle(0x263936, .8))
+    button.on('pointerup', () => this.game.events.emit('toggle-fullscreen'))
+    const focus = (focused: boolean) => button.setStrokeStyle(focused ? 3 : 2, focused ? 0xffe6b3 : 0x82968a)
+    this.game.events.on('fullscreen-state', draw)
+    this.game.events.on('fullscreen-focus', focus)
+    this.events.once('shutdown', () => {
+      this.game.events.off('fullscreen-state', draw)
+      this.game.events.off('fullscreen-focus', focus)
+    })
   }
 
   private drawIcons() {

@@ -1,21 +1,39 @@
 import type Phaser from 'phaser'
-import charactersUrl from '../assets/characters.png'
+import heroUrl from '../assets/charasters/hero.png'
+import enemies1Url from '../assets/charasters/enemies1.png'
 import spellsUrl from '../assets/spells.png'
 
-export type Character = 'hero' | 'moss' | 'root' | 'shade' | 'guardian'
+export type Enemy = 'moss' | 'root' | 'shade' | 'guardian'
 export type Effect = 'compare' | 'add' | 'enemy' | 'shield' | 'impact'
 
-const characters: Character[] = ['hero', 'moss', 'root', 'shade', 'guardian']
+export interface EnemySheet<T extends string> {
+  key: string
+  url: string
+  rows: readonly { id: T; idleFrameRate: number }[]
+}
+
+export const enemies1: EnemySheet<Enemy> = {
+  key: 'enemies1',
+  url: enemies1Url,
+  rows: [
+    { id: 'moss', idleFrameRate: 3 },
+    { id: 'root', idleFrameRate: 3 },
+    { id: 'shade', idleFrameRate: 5 },
+    { id: 'guardian', idleFrameRate: 3 },
+  ],
+}
+
 const effects: Effect[] = ['compare', 'add', 'enemy', 'shield', 'impact']
 const framesPerRow = 8
 
-export function preloadSprites(scene: Phaser.Scene) {
+export function preloadSprites<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>) {
   const size = { frameWidth: 32, frameHeight: 32 }
-  scene.load.spritesheet('characters', charactersUrl, size)
-  scene.load.spritesheet('spells', spellsUrl, size)
+  if (!scene.textures.exists('hero')) scene.load.spritesheet('hero', heroUrl, size)
+  if (!scene.textures.exists(sheet.key)) scene.load.spritesheet(sheet.key, sheet.url, size)
+  if (!scene.textures.exists('spells')) scene.load.spritesheet('spells', spellsUrl, size)
 }
 
-export function prepareSprites(scene: Phaser.Scene) {
+export function prepareSprites<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>) {
   const register = (key: string, texture: string, row: number, frames: number[], frameRate: number, repeat = 0) => {
     if (!scene.anims.exists(key)) scene.anims.create({
       key,
@@ -24,25 +42,35 @@ export function prepareSprites(scene: Phaser.Scene) {
       repeat,
     })
   }
-  characters.forEach((kind, row) => {
-    register(kind + '-idle', 'characters', row, kind === 'hero' ? [0, 0, 1, 0] : [0, 1, 0, 3], kind === 'shade' ? 5 : 3, -1)
-    register(kind + '-cast', 'characters', row, [0, 6, 7, 7, 0], 16)
+  sheet.rows.forEach(({ id, idleFrameRate }, row) => {
+    register(`${sheet.key}-${id}-idle`, sheet.key, row, [0, 1, 0, 3], idleFrameRate, -1)
+    register(`${sheet.key}-${id}-cast`, sheet.key, row, [0, 6, 7, 7, 0], 16)
   })
-  register('hero-walk', 'characters', 0, [2, 3, 4, 5], 13, -1)
+  register('hero-idle', 'hero', 0, [0, 0, 1, 0], 3, -1)
+  register('hero-cast', 'hero', 0, [0, 6, 7, 7, 0], 16)
+  register('hero-walk', 'hero', 0, [2, 3, 4, 5], 13, -1)
   effects.forEach((kind, row) => {
     register(kind + '-effect', 'spells', row, [0, 1, 2, 3, 4, 5, 6, 7], 20, kind === 'impact' || kind === 'shield' ? 0 : -1)
   })
 }
 
-export function character(scene: Phaser.Scene, kind: Character, x: number, y: number, motion: boolean) {
-  const sprite = scene.add.sprite(x, y, 'characters', characters.indexOf(kind) * framesPerRow).setName(kind)
+export function enemy<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>, kind: NoInfer<T>, x: number, y: number, motion: boolean) {
+  const row = sheet.rows.findIndex(({ id }) => id === kind)
+  const sprite = scene.add.sprite(x, y, sheet.key, row * framesPerRow).setName(`${sheet.key}-${kind}`)
+  if (motion) setIdle(sprite, true)
+  return sprite
+}
+
+export function hero(scene: Phaser.Scene, x: number, y: number, motion: boolean) {
+  const sprite = scene.add.sprite(x, y, 'hero', 0).setName('hero')
   if (motion) setIdle(sprite, true)
   return sprite
 }
 
 export function setIdle(sprite: Phaser.GameObjects.Sprite, motion: boolean) {
-  if (motion) sprite.play(sprite.name + '-idle', true)
-  else sprite.stop().setFrame(characters.indexOf(sprite.name as Character) * framesPerRow)
+  const key = sprite.name + '-idle'
+  if (motion) sprite.play(key, true)
+  else sprite.stop().setFrame(sprite.anims.get(key).frames[0].textureFrame)
 }
 
 function effectFrame(kind: Effect) {

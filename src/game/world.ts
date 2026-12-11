@@ -10,6 +10,17 @@ export function walkable({ x, y }: Point) {
   return x >= 0 && x < mapColumns && y >= 0 && y < mapRows && walls[y * mapColumns + x] === 0
 }
 
+const directions = [
+  { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 },
+  { x: 1, y: 1 }, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: -1, y: -1 },
+]
+
+export function canStep(start: Point, end: Point) {
+  if (!walkable(end)) return false
+  if (start.x === end.x || start.y === end.y) return true
+  return walkable({ x: end.x, y: start.y }) && walkable({ x: start.x, y: end.y })
+}
+
 export function routeTo(start: Point, destination: Point, blocked: Point[]): Point[] {
   if (!walkable(destination)) return []
   const index = ({ x, y }: Point) => y * mapColumns + x
@@ -30,10 +41,10 @@ export function routeTo(start: Point, destination: Point, blocked: Point[]): Poi
       return result.reverse()
     }
 
-    const { x, y } = current
-    for (const neighbor of [{ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 }]) {
+    for (const direction of directions) {
+      const neighbor = { x: current.x + direction.x, y: current.y + direction.y }
       const next = index(neighbor)
-      if (!walkable(neighbor) || visited.has(next) || occupied.has(next)) continue
+      if (!canStep(current, neighbor) || visited.has(next) || occupied.has(next)) continue
       visited.set(next, currentIndex)
       queue.push(neighbor)
     }

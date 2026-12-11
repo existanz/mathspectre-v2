@@ -15,6 +15,6 @@ new Phaser.Game({
   scene: scenes,
   callbacks: { postBoot: game => {
     new GameUI(game)
-    bindFullscreen(game.scale)
+    bindFullscreen(game)
   } },
 })

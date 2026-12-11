@@ -36,7 +36,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 [tabindex="-1"]:focus { outline: none; }
 .primary { background: #ebc88c; color: #251e16; border-color: #ebc88c; font-weight: 700; }
 .primary:hover:not(:disabled) { background: #ffdda5; }
-#hud, .keyboard-panel:not(:has(button:focus)) {
+#hud, #fullscreen-toggle, .keyboard-panel:not(:has(button:focus)) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -64,18 +64,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 #stage.expanded { position: fixed; inset: 0; z-index: 20; height: 100dvh; }
 body:has(#stage.expanded) { overflow: hidden; }
 #stage:is(:fullscreen, .expanded) #canvas { height: 100%; aspect-ratio: auto; background: transparent; }
-#exit-fullscreen {
-  position: absolute;
-  top: max(4px, env(safe-area-inset-top));
-  right: max(4px, env(safe-area-inset-right));
-  z-index: 1;
-  width: 44px;
-  padding: 0;
-  background: #192526e8;
-  font-size: 1.5rem;
-  line-height: 1;
-}
-#enter-fullscreen { white-space: nowrap; }
 #canvas { width: 100%; aspect-ratio: 24 / 13; position: relative; background: #243834; overflow: hidden; }
 #canvas canvas { display: block; image-rendering: pixelated; touch-action: none; }
 #controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: .85rem; padding: 10px 14px; }

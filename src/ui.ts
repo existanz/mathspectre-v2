@@ -37,6 +37,7 @@ export class GameUI {
   private battle: Battle | undefined
   private question: Question | undefined
   private lastQuestion: Question | undefined
+  private heldMovement = new Map<string, string>()
   private notice = ''
   private modal = document.createElement('dialog')
   private page: 'settings' | 'stats' = 'settings'
@@ -63,6 +64,10 @@ export class GameUI {
       if (target) this.run(target.dataset.action!)
     })
     document.addEventListener('keydown', event => this.keydown(event))
+    document.addEventListener('keyup', event => {
+      if (this.heldMovement.delete(event.code || event.key)) this.updateDirection()
+    })
+    window.addEventListener('blur', () => this.clearMovement())
     this.render()
   }
 
@@ -78,6 +83,7 @@ export class GameUI {
 
   private encounter(enemy?: Enemy) {
     if (this.screen !== 'world' || this.modal.open) return
+    this.clearMovement()
     this.notice = ''
     if (!enemy) {
       this.screen = 'tavern'
@@ -97,7 +103,7 @@ export class GameUI {
   private openScene(scene: 'Arena' | 'Lesson', enemy?: Enemy['id']) {
     this.world.lock(true)
     this.game.scene.sleep('Level1')
-    this.game.scene.start(scene, { enemy, motion: this.save.motion })
+    this.game.scene.start(scene, { enemy, enemySheet: this.world.enemySheet, motion: this.save.motion })
   }
 
   private returnWorld(notice = '', respawn = false) {
@@ -230,6 +236,7 @@ export class GameUI {
     if (this.animating) return
     if (action === 'settings' || action === 'stats') {
       this.page = action
+      this.clearMovement()
       this.world.lock(true)
       this.renderModal()
       if (!this.modal.open) this.modal.showModal()
@@ -325,11 +332,33 @@ export class GameUI {
     if (submit) submit.disabled = !this.question.value
   }
 
+  private updateDirection() {
+    const held = new Set(this.heldMovement.values())
+    this.world.setDirection(
+      Number(held.has('right')) - Number(held.has('left')),
+      Number(held.has('down')) - Number(held.has('up')),
+    )
+  }
+
+  private clearMovement() {
+    this.heldMovement.clear()
+    this.updateDirection()
+  }
+
   private keydown(event: KeyboardEvent) {
     if (this.modal.open || event.altKey || event.ctrlKey || event.metaKey ||
         (event.target as Element | null)?.matches('input, select, textarea')) return
     let action: string | undefined
-    if (this.screen === 'world') action = keys[event.key.toLowerCase()] ?? keys[event.key]
+    if (this.screen === 'world') {
+      const direction = keys[event.key.toLowerCase()] ?? keys[event.key]
+      if (!direction) return
+      event.preventDefault()
+      if (!event.repeat) {
+        this.heldMovement.set(event.code || event.key, direction)
+        this.updateDirection()
+      }
+      return
+    }
     else if (this.choosingSpell && event.key === '1') action = 'compare'
     else if (this.choosingSpell && event.key === '2' && this.save.addition) action = 'add'
     else if (this.question?.task.skill === 'compare' && ['<', '=', '>'].includes(event.key)) action = 'answer:' + event.key

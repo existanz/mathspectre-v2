@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { paintGround } from './art'
-import { character, setIdle, spellEffect } from './sprites'
-import type { Character } from './sprites'
+import { enemy, hero, setIdle, spellEffect } from './sprites'
+import type { Enemy, EnemySheet } from './sprites'
 
 function paintClearing(scene: Phaser.Scene) {
   paintGround(scene)
@@ -15,10 +15,10 @@ export class Arena extends Phaser.Scene {
 
   constructor() { super('Arena') }
 
-  create(data: { enemy: Character; motion: boolean }) {
+  create(data: { enemy: Enemy; enemySheet: EnemySheet<Enemy>; motion: boolean }) {
     paintClearing(this)
-    this.hero = character(this, 'hero', 215, 245, data.motion).setScale(3)
-    this.enemy = character(this, data.enemy, 553, 245, data.motion).setScale(3).setFlipX(true)
+    this.hero = hero(this, 215, 245, data.motion).setScale(3)
+    this.enemy = enemy(this, data.enemySheet, data.enemy, 553, 245, data.motion).setScale(3).setFlipX(true)
   }
 
   setMotion(motion: boolean) {
@@ -61,7 +61,7 @@ export class Lesson extends Phaser.Scene {
 
   create(data: { motion: boolean }) {
     paintClearing(this)
-    this.hero = character(this, 'hero', 368, 245, data.motion).setScale(3)
+    this.hero = hero(this, 368, 245, data.motion).setScale(3)
   }
 
   setMotion(motion: boolean) { setIdle(this.hero, motion) }
