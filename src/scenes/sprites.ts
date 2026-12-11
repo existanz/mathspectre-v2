@@ -50,7 +50,8 @@ export function prepareSprites<T extends string>(scene: Phaser.Scene, sheet: Ene
   register('hero-cast', 'hero', 0, [0, 6, 7, 7, 0], 16)
   register('hero-walk', 'hero', 0, [2, 3, 4, 5], 13, -1)
   effects.forEach((kind, row) => {
-    register(kind + '-effect', 'spells', row, [0, 1, 2, 3, 4, 5, 6, 7], 20, kind === 'impact' || kind === 'shield' ? 0 : -1)
+    const burst = kind === 'impact' || kind === 'shield'
+    register(kind + '-effect', 'spells', row, [0, 1, 2, 3, 4, 5, 6, 7], burst ? 20 : 15, burst ? 0 : -1)
   })
 }
 

@@ -34,6 +34,7 @@ export class GameUI {
   private screen: Screen = 'world'
   private phase: Phase = 'choose'
   private animating = false
+  private enemyPreparing = false
   private battle: Battle | undefined
   private question: Question | undefined
   private lastQuestion: Question | undefined
@@ -103,7 +104,10 @@ export class GameUI {
   private openScene(scene: 'Arena' | 'Lesson', enemy?: Enemy['id']) {
     this.world.lock(true)
     this.game.scene.sleep('Level1')
-    this.game.scene.start(scene, { enemy, enemySheet: this.world.enemySheet, motion: this.save.motion })
+    this.game.scene.start(scene, {
+      enemy, enemySheet: this.world.enemySheet,
+      enemyMaxHealth: this.battle?.rules.hp, motion: this.save.motion,
+    })
   }
 
   private returnWorld(notice = '', respawn = false) {
@@ -134,34 +138,60 @@ export class GameUI {
     this.lastQuestion = this.question
   }
 
+  private prepareEnemyTurn(message: string) {
+    this.notice = message
+    this.enemyPreparing = true
+    this.animating = true
+    window.setTimeout(() => {
+      this.enemyPreparing = false
+      this.animating = false
+      this.enemyTurn(message)
+      this.render(true)
+    }, 500)
+  }
+
   private enemyTurn(message: string) {
     const battle = this.battle!
     if (Math.random() < battle.rules.guardChance) {
-      this.notice = message + ' Реши пример самостоятельно, чтобы отразить удар.'
+      this.notice = (message ? message + ' ' : '') + 'Реши пример самостоятельно, чтобы отразить удар.'
       this.startQuestion('compare', 'guard')
       return
     }
-    this.animateCast('enemy', 'hit', () => this.takeHit(message))
+    this.animateCast('enemy', 'hit', () => this.takeHit(), battle.rules.damage)
   }
 
-  private animateCast(kind: 'compare' | 'add' | 'enemy', outcome: 'hit' | 'miss' | 'blocked', done: () => void) {
+  private animateCast(kind: 'compare' | 'add' | 'enemy', outcome: 'hit' | 'miss' | 'blocked', done: () => void, damage = 0, exiting = false) {
     const sound = outcome === 'blocked' ? 'shield' : outcome === 'miss' ? 'miss' : kind === 'add' ? 'addition' : kind
     playSound(this.game, sound, this.save.soundVolume)
-    if (!this.save.motion || !this.game.scene.isActive('Arena')) {
+    if (!this.game.scene.isActive('Arena')) {
       done()
       return
     }
-    this.animating = true
-    this.render()
+
     const arena = this.game.scene.getScene('Arena') as Arena
-    arena.cast(kind, outcome, () => {
+    const incoming = kind === 'enemy'
+    const enemyHp = this.battle?.hp
+    const linger = damage > 0 && (exiting || (incoming ? this.save.hp <= damage : this.battle!.hp <= 0))
+    const finish = () => {
       this.animating = false
       done()
       this.render(true)
-    })
+    }
+    if (!this.save.motion) {
+      const duration = damage > 0 ? arena.showDamage(incoming, damage, false, enemyHp) : 0
+      if (linger) {
+        this.animating = true
+        arena.time.delayedCall(duration, finish)
+      } else done()
+      return
+    }
+
+    this.animating = true
+    this.render()
+    arena.cast(kind, outcome, damage, linger, finish, enemyHp)
   }
 
-  private takeHit(message: string, attempt?: Attempt, fleeing = false) {
+  private takeHit(attempt?: Attempt, fleeing = false) {
     const battle = this.battle!
     const hp = this.save.hp - battle.rules.damage
     this.store.update(save => {
@@ -174,11 +204,10 @@ export class GameUI {
       this.returnWorld(`Ты приходишь в себя ${place}. Здоровье восстановилось. ${battle.enemy.name} забрал монеты и зелья из сумки. Победи его, чтобы вернуть их.`, true)
       return
     }
-    const result = `${message} Герой теряет ${battle.rules.damage} здоровья.`
-    if (fleeing) this.returnWorld(result)
+    if (fleeing) this.returnWorld('Герой отступил.')
     else {
       this.phase = 'choose'
-      this.notice = result
+      this.notice = ''
     }
   }
 
@@ -212,7 +241,7 @@ export class GameUI {
           this.notice = 'Верно. Герой отразил удар.'
           this.phase = 'choose'
         })
-      } else this.animateCast('enemy', 'hit', () => this.takeHit('Удар прошёл.', attempt))
+      } else this.animateCast('enemy', 'hit', () => this.takeHit(attempt), this.battle!.rules.damage)
     } else {
       const battle = this.battle!
       const damage = attempt.solved ? spellDamage(attempt.skill, attempt.help) : 0
@@ -227,8 +256,8 @@ export class GameUI {
             `${battle.enemy.name} побеждён. Получено монет: ${battle.enemy.reward}.`
           this.returnWorld(reward)
           if (battle.enemy.boss) this.startPractice(reward)
-        } else this.enemyTurn(damage ? `Заклинание нанесло ${damage} урона.` : 'Заклинание рассеялось.')
-      })
+        } else this.prepareEnemyTurn(damage ? '' : 'Заклинание рассеялось.')
+      }, damage)
     }
     this.render(true)
   }
@@ -281,7 +310,7 @@ export class GameUI {
     if (action === 'leave') this.returnWorld()
     if (action === 'flee' && this.battle) {
       this.question = undefined
-      this.animateCast('enemy', 'hit', () => this.takeHit('Герой отступил.', undefined, true))
+      this.animateCast('enemy', 'hit', () => this.takeHit(undefined, true), this.battle.rules.damage, true)
     }
     if (action === 'heal' && this.canHeal) {
       this.store.update(save => {
@@ -379,7 +408,8 @@ export class GameUI {
     const ordinary = enemies.filter(enemy => !enemy.boss && defeated.includes(enemy.id)).length
     const hud = this.game.scene.getScene('Hud') as Hud
     hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, addition: this.save.addition, choosingSpell: this.choosingSpell, canHeal: this.canHeal })
-    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${this.save.addition ? 2 : 1} из 2.`
+    const enemySummary = battle ? ` Здоровье противника ${Math.max(0, battle.hp)} из ${battle.rules.hp}.` : ''
+    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${this.save.addition ? 2 : 1} из 2.` + enemySummary
     if (get('hud').textContent !== summary) get('hud').textContent = summary
     this.quiz.show(this.question, this.phase === 'guard', this.save.motion)
     const actions = this.canvasActions()
@@ -387,11 +417,11 @@ export class GameUI {
     const safe = `В сейфе · монеты ${this.save.safe.coins}, зелья ${this.save.safe.potions}`
     actionScene.show({
       screen: this.screen, question: !!this.question,
-      notice: this.animating ? 'Заклинание в полёте…' : this.notice,
-      actions, safe,
+      notice: this.animating && !this.enemyPreparing ? '' : this.notice,
+      motion: this.save.motion, actions, safe,
     })
     get('location').textContent = battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : 'Лесная роща'
-    get('map-status').textContent = battle ? `${battle.enemy.name} · ${battle.hp} / ${battle.rules.hp} здоровья` : this.screen === 'practice' ? 'Практика сложения' : `Враги ${ordinary} / 3`
+    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? 'Практика сложения' : `Враги ${ordinary} / 3`
     get('storage').textContent = this.store.available ? 'Прогресс хранится в этом браузере.' : 'Браузер не смог сохранить прогресс. Он доступен до закрытия страницы.'
     const controls = get('controls')
     if (controls.dataset.screen !== this.screen) {
