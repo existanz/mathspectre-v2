@@ -1,23 +1,41 @@
 import Phaser from 'phaser'
-import { canStep, enemies, mapColumns, mapRows, routeTo, spawn, tavern } from '../game/world'
-import type { Point } from '../game/world'
+import { canStep, enemies, mapColumns, mapRows, routeTo, spawn, tavern, walkable } from '../game/world'
+import type { Enemy, Point } from '../game/world'
 import { hudHeight } from './hud'
 import { preloadSounds } from './audio'
 import { lodge, paintWorld, preloadArt, tileSize } from './art'
 import { prepareSprites, preloadSprites, setIdle, enemy, hero, enemies1 } from './sprites'
 
 const cameraFollowLerp = .12
+const patrolSpeed = 44
+const pursuitSpeed = 84
+const sightRadius = tileSize * 3.5
+const attackRadius = tileSize * 2
+const retreatGrace = 3000
 const center = (coordinate: number) => coordinate * tileSize + tileSize / 2
+
+const cellAt = (x: number, y: number): Point => ({ x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) })
+
+interface Patrol {
+  enemy: Enemy
+  sprite: Phaser.GameObjects.Sprite
+  label: Phaser.GameObjects.Text
+  route: Point[]
+  leg: number
+  pursuing: boolean
+  returnPath: Point[]
+  wait: number
+}
 
 export default class Level1 extends Phaser.Scene {
   readonly enemySheet = enemies1
   private hero!: Phaser.GameObjects.Sprite
   private position: Point = { ...spawn }
   private path: Point[] = []
-  private actors = new Map<string, Phaser.GameObjects.Sprite>()
-  private labels = new Map<string, Phaser.GameObjects.Text>()
-  private tavernLabel!: Phaser.GameObjects.Text
+  private patrols: Patrol[] = []
+  private graceRemaining = 0
   private defeated: string[] = []
+  private tavernLabel!: Phaser.GameObjects.Text
   private blocked = false
   private motion = true
   private direction = { x: 0, y: 0 }
@@ -32,8 +50,8 @@ export default class Level1 extends Phaser.Scene {
   }
 
   create() {
-    this.actors.clear()
-    this.labels.clear()
+    this.patrols = []
+    this.graceRemaining = 0
     this.path = []
     prepareSprites(this, this.enemySheet)
     paintWorld(this)
@@ -42,10 +60,27 @@ export default class Level1 extends Phaser.Scene {
     this.add.rectangle(width / 2, height / 2, width, height, 0x18202d, .16)
     lodge(this, center(tavern.x), center(tavern.y))
     this.tavernLabel = this.label('Таверна', tavern, '#ffe4a8', 42)
-    for (const nmy of enemies) {
-      this.actors.set(nmy.id, enemy(this, this.enemySheet, nmy.id, center(nmy.x), center(nmy.y), this.motion))
-      this.labels.set(nmy.id, this.label(nmy.name, nmy, '#edf1d7', 29))
-    }
+    this.patrols = enemies.map((nmy, i) => {
+      const corners = [
+        { x: nmy.x + 2, y: nmy.y }, { x: nmy.x + 2, y: nmy.y + 2 },
+        { x: nmy.x, y: nmy.y + 2 }, nmy,
+      ]
+      const route: Point[] = [nmy]
+      for (const corner of corners) {
+        const segment = routeTo(route[route.length - 1], corner, [tavern])
+        route.push(...segment)
+      }
+      return {
+        enemy: nmy,
+        sprite: enemy(this, this.enemySheet, nmy.id, center(nmy.x), center(nmy.y), this.motion),
+        label: this.label(nmy.name, nmy, '#edf1d7', 29),
+        route,
+        leg: 0,
+        pursuing: false,
+        returnPath: [],
+        wait: i * 275,
+      }
+    })
     this.hero = hero(this, center(this.position.x), center(this.position.y), this.motion).setDepth(2)
     const camera = this.cameras.main
     const lerp = this.motion ? cameraFollowLerp : 1
@@ -56,12 +91,13 @@ export default class Level1 extends Phaser.Scene {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.blocked) return
       const { x, y } = camera.getWorldPoint(pointer.x, pointer.y)
-      const activeEnemies = enemies.filter(enemy => !this.defeated.includes(enemy.id))
-      const enemy = activeEnemies.find(actor => this.labels.get(actor.id)?.getBounds().contains(x, y))
+      const active = this.patrols.filter(({ sprite }) => sprite.visible)
+      const patrol = active.find(({ label }) => label.getBounds().contains(x, y))
+      const enemy = patrol && cellAt(patrol.sprite.x, patrol.sprite.y)
       const destination = enemy ?? (this.tavernLabel.getBounds().contains(x, y) ? tavern :
         { x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) })
       this.queued = undefined
-      this.path = routeTo(this.stepping?.target ?? this.position, destination, [tavern, ...activeEnemies])
+      this.path = routeTo(this.stepping?.target ?? this.position, destination, [tavern, ...active.map(({ sprite }) => cellAt(sprite.x, sprite.y))])
     })
   }
 
@@ -73,10 +109,22 @@ export default class Level1 extends Phaser.Scene {
 
   sync(defeated: string[]) {
     this.defeated = defeated
-    for (const [id, actor] of this.actors) {
-      actor.setVisible(!defeated.includes(id))
-      this.labels.get(id)?.setVisible(!defeated.includes(id))
+    for (const patrol of this.patrols) {
+      const visible = !defeated.includes(patrol.enemy.id)
+      if (visible && !patrol.sprite.visible) {
+        patrol.leg = 0
+        patrol.pursuing = false
+        patrol.returnPath = []
+        patrol.wait = 500
+        this.placePatrol(patrol, center(patrol.enemy.x), center(patrol.enemy.y))
+      }
+      patrol.sprite.setVisible(visible)
+      patrol.label.setVisible(visible)
     }
+  }
+
+  allowRetreat() {
+    this.graceRemaining = retreatGrace
   }
 
   setMotion(motion: boolean) {
@@ -86,7 +134,7 @@ export default class Level1 extends Phaser.Scene {
       const lerp = motion ? cameraFollowLerp : 1
       this.cameras.main.setLerp(lerp, lerp)
     }
-    for (const actor of this.actors.values()) setIdle(actor, motion)
+    for (const patrol of this.patrols) setIdle(patrol.sprite, motion)
   }
 
   lock(blocked: boolean) {
@@ -121,9 +169,86 @@ export default class Level1 extends Phaser.Scene {
     }
   }
 
+  private placePatrol(patrol: Patrol, x: number, y: number) {
+    patrol.sprite.setPosition(x, y)
+    patrol.label.setPosition(x, y - 29)
+  }
+
+  private updatePatrols(delta: number) {
+    this.graceRemaining = Math.max(0, this.graceRemaining - delta)
+    let nearest: Enemy | undefined
+    let range = attackRadius
+    for (const patrol of this.patrols) {
+      const { sprite, route } = patrol
+      if (!sprite.visible) continue
+      const distance = Math.hypot(sprite.x - this.hero.x, sprite.y - this.hero.y)
+      const seesHero = this.graceRemaining === 0 && distance <= sightRadius &&
+        this.canSeeHero(sprite.x, sprite.y, distance)
+      if (seesHero) {
+        patrol.pursuing = true
+        patrol.returnPath = []
+        if (distance > attackRadius) {
+          this.movePatrolToward(patrol, this.hero.x, this.hero.y, pursuitSpeed * delta / 1000)
+        } else if (distance <= range) {
+          nearest = patrol.enemy
+          range = distance
+        }
+        continue
+      }
+
+      if (patrol.pursuing) {
+        const cell = cellAt(sprite.x, sprite.y)
+        patrol.returnPath = [cell, ...routeTo(cell, route[patrol.leg], [tavern])]
+        patrol.pursuing = false
+      }
+      const step = patrolSpeed * delta / 1000
+      const returning = patrol.returnPath[0]
+      if (returning) {
+        if (this.movePatrolToward(patrol, center(returning.x), center(returning.y), step)) patrol.returnPath.shift()
+      } else if (patrol.wait > 0) {
+        patrol.wait -= delta
+      } else if (route.length > 1) {
+        const target = route[patrol.leg + 1]
+        if (this.movePatrolToward(patrol, center(target.x), center(target.y), step)) {
+          patrol.leg = (patrol.leg + 1) % (route.length - 1)
+          if (!patrol.leg) patrol.wait = 500
+        }
+      }
+    }
+    if (nearest) this.game.events.emit('encounter', nearest, true)
+    return !!nearest
+  }
+
+  private movePatrolToward(patrol: Patrol, x: number, y: number, step: number) {
+    const { sprite } = patrol
+    const dx = x - sprite.x
+    const dy = y - sprite.y
+    const distance = Math.hypot(dx, dy)
+    if (dx) sprite.setFlipX(dx < 0)
+    if (distance <= step) {
+      this.placePatrol(patrol, x, y)
+      return true
+    }
+    this.placePatrol(patrol, sprite.x + dx * step / distance, sprite.y + dy * step / distance)
+    return false
+  }
+
+  private canSeeHero(x: number, y: number, distance: number) {
+    const samples = Math.ceil(distance / (tileSize / 4))
+    let previous = cellAt(x, y)
+    if (!walkable(previous)) return false
+    for (let i = 1; i <= samples; i++) {
+      const next = cellAt(Phaser.Math.Linear(x, this.hero.x, i / samples), Phaser.Math.Linear(y, this.hero.y, i / samples))
+      if (!canStep(previous, next)) return false
+      previous = next
+    }
+    return true
+  }
+
   update(_time: number, delta: number) {
     if (this.blocked) return
     let remaining = Math.min(delta, 50)
+    if (this.updatePatrols(remaining)) return
     while (remaining > 0) {
       if (!this.stepping) {
         this.startNextStep()
@@ -167,10 +292,14 @@ export default class Level1 extends Phaser.Scene {
 
   private beginStep(target: Point) {
     if (!canStep(this.position, target)) return false
-    const actor = enemies.find(enemy => enemy.x === target.x && enemy.y === target.y && !this.defeated.includes(enemy.id))
-    if (actor || (target.x === tavern.x && target.y === tavern.y)) {
+    const patrol = this.patrols.find(({ sprite }) => {
+      const cell = cellAt(sprite.x, sprite.y)
+      return sprite.visible && cell.x === target.x && cell.y === target.y
+    })
+    if (patrol && this.graceRemaining > 0) return false
+    if (patrol || (target.x === tavern.x && target.y === tavern.y)) {
       this.path = []
-      this.game.events.emit('encounter', actor)
+      this.game.events.emit('encounter', patrol?.enemy)
       return true
     }
 

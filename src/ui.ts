@@ -56,7 +56,7 @@ export class GameUI {
     this.modal.setAttribute('aria-labelledby', 'dialog-title')
     get('app').append(this.modal)
     get('menu').innerHTML = button('stats', 'Статистика') + button('settings', 'Настройки')
-    game.events.on('encounter', (enemy?: Enemy) => this.encounter(enemy))
+    game.events.on('encounter', (enemy?: Enemy, ambush?: boolean) => this.encounter(enemy, ambush))
     this.modal.addEventListener('close', () => this.world.lock(this.screen !== 'world'))
     this.modal.addEventListener('change', event => this.changeSetting(event))
     get('app').addEventListener('click', event => {
@@ -81,10 +81,10 @@ export class GameUI {
   private get world() { return this.game.scene.getScene('Level1') as Level1 }
   private get bedside() { return { x: tavern.x, y: tavern.y + 1 } }
 
-  private encounter(enemy?: Enemy) {
+  private encounter(enemy?: Enemy, ambush = false) {
     if (this.screen !== 'world' || this.modal.open) return
     this.clearMovement()
-    this.notice = ''
+    this.notice = enemy && ambush ? `${enemy.name} заметил героя и напал.` : ''
     if (!enemy) {
       this.screen = 'tavern'
       this.world.lock(true)
@@ -107,6 +107,7 @@ export class GameUI {
   }
 
   private returnWorld(notice = '', respawn = false) {
+    if (this.screen === 'battle') this.world.allowRetreat()
     if (this.screen === 'battle' || this.screen === 'practice') {
       this.game.scene.stop(this.screen === 'battle' ? 'Arena' : 'Lesson')
       this.game.scene.wake('Level1')
