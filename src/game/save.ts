@@ -15,6 +15,7 @@ export interface Save {
   safe: Bag
   stolen: Record<string, Bag>
   defeated: string[]
+  roomRented: boolean
   checkpoint: string[] | null
   addition: boolean
   difficulty: Difficulty
@@ -26,7 +27,7 @@ export interface Save {
 const emptyBag = (): Bag => ({ coins: 0, potions: 0 })
 const fresh = (): Save => ({
   version: 1, hp: maxHealth, bag: { coins: 3, potions: 1 }, safe: emptyBag(), stolen: {},
-  defeated: [], checkpoint: null, addition: false,
+  defeated: [], roomRented: false, checkpoint: null, addition: false,
   difficulty: 'adaptive', soundVolume: .35, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, attempts: [],
 })
 
@@ -70,6 +71,7 @@ function restore(saved: Save): Save {
     ...defaults, ...saved,
     hp: Number.isFinite(saved.hp) ? Math.min(maxHealth, Math.max(1, saved.hp)) : maxHealth,
     soundVolume: Number.isFinite(saved.soundVolume) ? Math.min(1, Math.max(0, saved.soundVolume)) : defaults.soundVolume,
+    roomRented: saved.roomRented === true || Array.isArray(saved.checkpoint),
     bag: saved.bag ?? defaults.bag,
     safe: saved.safe ?? defaults.safe,
     stolen: saved.stolen ?? defaults.stolen,

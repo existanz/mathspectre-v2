@@ -11,8 +11,6 @@ interface HudState {
   potions: number
   addition: boolean
   choosingSpell: boolean
-  canHeal: boolean
-  canToggleBook: boolean
 }
 
 export const hudHeight = 52
@@ -51,16 +49,18 @@ export default class Hud extends Phaser.Scene {
   }
 
   create() {
-    this.add.rectangle(20, 27, healthWidth, 32, 0x141d20, .74)
-      .setOrigin(0, .5).setStrokeStyle(2, 0x10191a, .9)
+    this.add.rectangle(20, 27, healthWidth, 32, 0x141d20, .3)
+      .setOrigin(0, .5)
     this.healthFill = this.add.rectangle(20, 27, healthWidth, 32).setOrigin(0, .5)
     this.potionButton = this.add.rectangle(416, 5, 107, 44, 0x263936, 0).setOrigin(0)
-    this.potionButton.on('pointerover', () => this.potionButton?.setFillStyle(0x466763, .8))
-    this.potionButton.on('pointerout', () => this.potionButton?.setFillStyle(0x263936, .55))
+      .setInteractive({ useHandCursor: true })
+    this.potionButton.on('pointerover', () => this.potionButton?.setFillStyle(0x466763, .22))
+    this.potionButton.on('pointerout', () => this.potionButton?.setFillStyle(0x263936, 0))
     this.potionButton.on('pointerdown', () => this.game.events.emit('canvas-action', 'heal'))
     this.bookButton = this.add.rectangle(566, 5, 116, 44, 0x263936, 0).setOrigin(0)
-    this.bookButton.on('pointerover', () => this.bookButton?.setFillStyle(0x466763, .8))
-    this.bookButton.on('pointerout', () => this.bookButton?.setFillStyle(0x263936, .55))
+      .setInteractive({ useHandCursor: true })
+    this.bookButton.on('pointerover', () => this.bookButton?.setFillStyle(0x466763, .22))
+    this.bookButton.on('pointerout', () => this.bookButton?.setFillStyle(0x263936, 0))
     this.bookButton.on('pointerdown', () => this.game.events.emit('canvas-action', 'spellbook'))
     this.add.image(278, 27, iconsKey, iconFrames.coin)
     this.add.image(434, 27, iconsKey, iconFrames.potion)
@@ -88,32 +88,28 @@ export default class Hud extends Phaser.Scene {
       const shown = !!state?.choosingSpell && (skill === 'compare' || state.addition)
       choice.setVisible(shown)
       const background = choice.first as Phaser.GameObjects.Rectangle
-      background.setFillStyle(0x263936)
+      background.setFillStyle(0x263936, 0)
       if (shown) background.setInteractive({ useHandCursor: true })
       else background.disableInteractive()
     }
     if (!state) return
-    if (state.canHeal) this.potionButton?.setInteractive({ useHandCursor: true }).setFillStyle(0x263936, .55)
-    else this.potionButton?.disableInteractive().setFillStyle(0x263936, 0)
-    if (state.canToggleBook) this.bookButton?.setInteractive({ useHandCursor: true }).setFillStyle(0x263936, .55)
-    else this.bookButton?.disableInteractive().setFillStyle(0x263936, 0)
     const labels = [String(state.hp), String(state.coins), String(state.potions), state.addition ? '2' : '1']
     this.values.forEach((value, i) => value.setText(labels[i]))
     const ratio = Phaser.Math.Clamp(state.hp / maxHealth, 0, 1)
-    this.healthFill.setDisplaySize(healthWidth * ratio, 32).setFillStyle(healthColor(ratio))
+    this.healthFill.setDisplaySize(healthWidth * ratio, 32).setFillStyle(healthColor(ratio), .82)
   }
 
   private createFullscreenButton() {
     const x = viewWidth - 30
     const y = 27
-    const button = this.add.rectangle(x, y, 44, 44, 0x263936, .8)
-      .setStrokeStyle(2, 0x82968a).setInteractive({ useHandCursor: true })
+    const button = this.add.rectangle(x, y, 44, 44, 0x263936, 0)
+      .setInteractive({ useHandCursor: true })
     const icon = this.add.image(x, y, iconsKey, iconFrames.expand)
     const draw = (active: boolean) => icon.setFrame(active ? iconFrames.collapse : iconFrames.expand)
-    button.on('pointerover', () => button.setFillStyle(0x466763))
-    button.on('pointerout', () => button.setFillStyle(0x263936, .8))
+    button.on('pointerover', () => button.setFillStyle(0x466763, .22))
+    button.on('pointerout', () => button.setFillStyle(0x263936, 0))
     button.on('pointerup', () => this.game.events.emit('toggle-fullscreen'))
-    const focus = (focused: boolean) => button.setStrokeStyle(focused ? 3 : 2, focused ? 0xffe6b3 : 0x82968a)
+    const focus = (focused: boolean) => button.setFillStyle(0x466763, focused ? .65 : 0)
     this.game.events.on('fullscreen-state', draw)
     this.game.events.on('fullscreen-focus', focus)
     this.events.once('shutdown', () => {
@@ -125,12 +121,12 @@ export default class Hud extends Phaser.Scene {
   private spellButton(skill: Skill, slot: number, shortcut: string) {
     const x = spellLeft + spellSize / 2 + slot * (spellSize + spellGap)
     const y = hudHeight + 8 + spellSize / 2
-    const background = this.add.rectangle(0, 0, spellSize, spellSize, 0x263936)
+    const background = this.add.rectangle(0, 0, spellSize, spellSize, 0x263936, 0)
       .setStrokeStyle(2, 0xc3ac77)
     const icon = spellIcon(this, skill, 0, -5).setScale(2.5)
     const key = this.text(26, 19, shortcut, 21, '#ffdfac').setOrigin(.5)
-    background.on('pointerover', () => background.setFillStyle(0x3e5852))
-    background.on('pointerout', () => background.setFillStyle(0x263936))
+    background.on('pointerover', () => background.setFillStyle(0x3e5852, .22))
+    background.on('pointerout', () => background.setFillStyle(0x263936, 0))
     background.on('pointerdown', () => this.game.events.emit('spell-selected', skill))
     return this.add.container(x, y, [background, icon, key]).setVisible(false)
   }

@@ -1,9 +1,11 @@
 import Phaser from 'phaser'
+import tavernExteriorUrl from '../assets/tavern/exterior.png'
+import { showHealthChange } from './floating-number'
 import { canStep, enemies, mapColumns, mapRows, routeTo, spawn, tavern, walkable } from '../game/world'
 import type { Enemy, Point } from '../game/world'
 import { hudHeight } from './hud'
 import { preloadSounds } from './audio'
-import { lodge, paintWorld, preloadArt, tileSize } from './art'
+import { paintWorld, preloadArt, tileSize } from './art'
 import { prepareSprites, preloadSprites, setIdle, enemy, hero, enemies1 } from './sprites'
 
 const cameraFollowLerp = .12
@@ -45,6 +47,7 @@ export default class Level1 extends Phaser.Scene {
   constructor() { super('Level1') }
   preload() {
     preloadArt(this)
+    if (!this.textures.exists('tavern-exterior')) this.load.image('tavern-exterior', tavernExteriorUrl)
     preloadSprites(this, this.enemySheet)
     preloadSounds(this)
   }
@@ -58,8 +61,9 @@ export default class Level1 extends Phaser.Scene {
     const width = mapColumns * tileSize
     const height = mapRows * tileSize
     this.add.rectangle(width / 2, height / 2, width, height, 0x18202d, .16)
-    lodge(this, center(tavern.x), center(tavern.y))
-    this.tavernLabel = this.label('Таверна', tavern, '#ffe4a8', 42)
+    const tavernExterior = this.add.image(center(tavern.x), center(tavern.y) + 15, 'tavern-exterior')
+      .setOrigin(.5, 1)
+    this.tavernLabel = this.label('Таверна', tavern, '#ffe4a8', tavernExterior.displayHeight - 5)
     this.patrols = enemies.map((nmy, i) => {
       const corners = [
         { x: nmy.x + 2, y: nmy.y }, { x: nmy.x + 2, y: nmy.y + 2 },
@@ -94,7 +98,8 @@ export default class Level1 extends Phaser.Scene {
       const active = this.patrols.filter(({ sprite }) => sprite.visible)
       const patrol = active.find(({ label }) => label.getBounds().contains(x, y))
       const enemy = patrol && cellAt(patrol.sprite.x, patrol.sprite.y)
-      const destination = enemy ?? (this.tavernLabel.getBounds().contains(x, y) ? tavern :
+      const clickedTavern = this.tavernLabel.getBounds().contains(x, y) || tavernExterior.getBounds().contains(x, y)
+      const destination = enemy ?? (clickedTavern ? tavern :
         { x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) })
       this.queued = undefined
       this.path = routeTo(this.stepping?.target ?? this.position, destination, [tavern, ...active.map(({ sprite }) => cellAt(sprite.x, sprite.y))])
@@ -125,6 +130,10 @@ export default class Level1 extends Phaser.Scene {
 
   allowRetreat() {
     this.graceRemaining = retreatGrace
+  }
+
+  showHealing(amount: number) {
+    showHealthChange(this, this.hero, amount, this.motion)
   }
 
   setMotion(motion: boolean) {

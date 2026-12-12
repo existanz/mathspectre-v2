@@ -29,16 +29,3 @@ export function paintGround(scene: Phaser.Scene) {
     }
   }
 }
-
-export function lodge(scene: Phaser.Scene, x: number, y: number) {
-  const g = scene.add.graphics({ x, y })
-  g.fillStyle(0x172017, .6).fillRect(-32, 12, 64, 7)
-  g.fillStyle(0x3f3028).fillRect(-28, -12, 56, 29)
-  g.fillStyle(0x967451).fillRect(-24, -10, 48, 23)
-  g.fillStyle(0x453533).fillRect(-7, -6, 14, 23)
-  g.fillStyle(0xf4cd87).fillRect(-20, -3, 9, 8).fillRect(11, -3, 9, 8)
-  g.fillStyle(0x53333a).fillRect(-33, -18, 66, 9)
-  g.fillStyle(0x795059).fillRect(-28, -25, 56, 8).fillRect(-19, -31, 38, 7)
-  g.fillStyle(0xb5796c).fillRect(-19, -31, 38, 3)
-  return g
-}

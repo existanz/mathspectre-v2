@@ -11,9 +11,10 @@ interface ActionState {
   screen: 'world' | 'tavern' | 'battle' | 'practice' | 'spellbook'
   question: boolean
   notice: string
+  noticeRevision: number
   motion: boolean
   actions: CanvasAction[]
-  safe: string
+  menuTitle: string
 }
 
 export default class Actions extends Phaser.Scene {
@@ -28,16 +29,19 @@ export default class Actions extends Phaser.Scene {
     this.drawn = this.add.group()
   }
 
-  show({ screen, question, notice, motion, actions, safe }: ActionState) {
+  show({ screen, question, notice, motion, actions, menuTitle, noticeRevision }: ActionState) {
     if (!this.drawn) return
     this.drawn.clear(true, true)
-    this.showNotice(screen, question ? '' : notice, motion)
+    this.showNotice(screen, question ? '' : notice, motion, noticeRevision)
     if (screen === 'spellbook') return
     if (screen === 'tavern') {
-      this.drawn.add(this.add.rectangle(384, 232, 740, 344, 0x152424, .97).setStrokeStyle(2, 0x799086))
-      this.text(384, 82, 'Таверна', 29, '#ffdda2')
-      this.text(384, 115, safe, 22)
-      actions.forEach((action, i) => this.button(action, i % 2 ? 562 : 206, 163 + Math.floor(i / 2) * 62, 340, 52))
+      if (!actions.length) return
+      const top = actions.length > 2 ? 281 : 318
+      this.drawn.add(this.add.rectangle(98, top, 572, 412 - top, 0x2a211d, .97).setOrigin(0)
+        .setStrokeStyle(2, 0xa68158))
+      this.text(384, top + 16, menuTitle, 18, '#ffdda2')
+      actions.forEach((action, i) => this.button(action, i % 2 ? 526 : 242,
+        top + 49 + Math.floor(i / 2) * 41, 267, 37, 17))
       return
     }
 
@@ -48,8 +52,8 @@ export default class Actions extends Phaser.Scene {
     }
   }
 
-  private showNotice(screen: ActionState['screen'], notice: string, motion: boolean) {
-    const key = notice ? `${screen}:${notice}` : ''
+  private showNotice(screen: ActionState['screen'], notice: string, motion: boolean, revision: number) {
+    const key = notice ? `${screen}:${revision}:${notice}` : ''
     if (key === this.noticeKey) return
     this.noticeKey = key
     this.noticeTimer?.remove()
@@ -60,7 +64,7 @@ export default class Actions extends Phaser.Scene {
     }
     if (!notice) return
 
-    const y = screen === 'tavern' ? 373 : 166
+    const y = screen === 'tavern' ? 247 : 166
     const label = this.add.text(viewWidth / 2, y, notice, {
       fontFamily: 'system-ui, sans-serif',
       fontSize: screen === 'tavern' ? 22 : 24,
