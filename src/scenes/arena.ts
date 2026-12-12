@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import type { Skill } from '../game/math'
 import { paintGround } from './art'
 import { enemy, hero, setIdle, spellEffect } from './sprites'
 import type { Enemy, EnemySheet } from './sprites'
@@ -116,9 +117,9 @@ export class Lesson extends Phaser.Scene {
 
   setMotion(motion: boolean) { setIdle(this.hero, motion) }
 
-  demonstrate() {
+  demonstrate(skill: Skill) {
     this.hero.play('hero-cast').once('animationcomplete', () => setIdle(this.hero, true))
-    const glow = spellEffect(this, 'add', 409, 224)
+    const glow = spellEffect(this, skill, 409, 224)
     this.tweens.add({ targets: glow, y: 170, alpha: 0, duration: 600, onComplete: () => glow.destroy() })
   }
 }

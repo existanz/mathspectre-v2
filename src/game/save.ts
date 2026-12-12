@@ -17,7 +17,6 @@ export interface Save {
   defeated: string[]
   checkpoint: string[] | null
   addition: boolean
-  tutorialPending: boolean
   difficulty: Difficulty
   motion: boolean
   soundVolume: number
@@ -27,7 +26,7 @@ export interface Save {
 const emptyBag = (): Bag => ({ coins: 0, potions: 0 })
 const fresh = (): Save => ({
   version: 1, hp: maxHealth, bag: { coins: 3, potions: 1 }, safe: emptyBag(), stolen: {},
-  defeated: [], checkpoint: null, addition: false, tutorialPending: false,
+  defeated: [], checkpoint: null, addition: false,
   difficulty: 'adaptive', soundVolume: .35, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, attempts: [],
 })
 
@@ -91,7 +90,6 @@ export function win(save: Save, enemy: Enemy, hp: number) {
   }
   if (enemy.boss && !save.addition) {
     save.addition = true
-    save.tutorialPending = true
   }
 }
 

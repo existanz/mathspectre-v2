@@ -8,7 +8,7 @@ export interface CanvasAction {
 }
 
 interface ActionState {
-  screen: 'world' | 'tavern' | 'battle' | 'practice'
+  screen: 'world' | 'tavern' | 'battle' | 'practice' | 'spellbook'
   question: boolean
   notice: string
   motion: boolean
@@ -32,6 +32,7 @@ export default class Actions extends Phaser.Scene {
     if (!this.drawn) return
     this.drawn.clear(true, true)
     this.showNotice(screen, question ? '' : notice, motion)
+    if (screen === 'spellbook') return
     if (screen === 'tavern') {
       this.drawn.add(this.add.rectangle(384, 232, 740, 344, 0x152424, .97).setStrokeStyle(2, 0x799086))
       this.text(384, 82, 'Таверна', 29, '#ffdda2')
@@ -41,7 +42,7 @@ export default class Actions extends Phaser.Scene {
     }
 
     if (question) {
-      for (const action of actions) this.button(action, 659, 397, 178, 34, 19)
+      for (const action of actions) this.button(action, 659, 397, 210, 34, 19)
     } else {
       actions.forEach((action, i) => this.button(action, 622 - i * 251, 374, 235, 57, 22))
     }

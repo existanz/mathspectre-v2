@@ -14,7 +14,7 @@ import type Hud from './scenes/hud'
 import type Quiz from './scenes/quiz'
 import type { Arena, Lesson } from './scenes/arena'
 
-type Screen = 'world' | 'battle' | 'tavern' | 'practice'
+type Screen = 'world' | 'battle' | 'tavern' | 'practice' | 'spellbook'
 type Phase = 'choose' | 'attack' | 'guard'
 interface Battle {
   enemy: Enemy
@@ -32,6 +32,7 @@ export class GameUI {
   private game: Phaser.Game
   private store = new SaveStore()
   private screen: Screen = 'world'
+  private practiceSkill: Skill = 'compare'
   private phase: Phase = 'choose'
   private animating = false
   private enemyPreparing = false
@@ -78,6 +79,15 @@ export class GameUI {
     return (this.screen === 'world' || this.screen === 'tavern') && this.save.bag.potions > 0 && this.save.hp < maxHealth
   }
 
+  private get knownSpells(): Skill[] {
+    const unlocked: Record<Skill, boolean> = { compare: true, add: this.save.addition }
+    return (Object.keys(spells) as Skill[]).filter(skill => unlocked[skill])
+  }
+
+  private get canToggleBook() {
+    return this.screen === 'world' || this.screen === 'practice' || this.screen === 'spellbook'
+  }
+
   private get save() { return this.store.state }
   private get world() { return this.game.scene.getScene('Level1') as Level1 }
   private get bedside() { return { x: tavern.x, y: tavern.y + 1 } }
@@ -112,8 +122,8 @@ export class GameUI {
 
   private returnWorld(notice = '', respawn = false) {
     if (this.screen === 'battle') this.world.allowRetreat()
-    if (this.screen === 'battle' || this.screen === 'practice') {
-      this.game.scene.stop(this.screen === 'battle' ? 'Arena' : 'Lesson')
+    if (this.screen === 'battle' || this.screen === 'practice' || this.screen === 'spellbook') {
+      this.game.scene.stop(this.screen === 'battle' ? 'Arena' : this.screen === 'practice' ? 'Lesson' : 'Spellbook')
       this.game.scene.wake('Level1')
     }
     this.screen = 'world'
@@ -125,11 +135,24 @@ export class GameUI {
     this.notice = notice
   }
 
-  private startPractice(intro = '') {
+  private openSpellbook() {
+    this.clearMovement()
+    this.world.lock(true)
+    if (this.screen === 'world') this.game.scene.sleep('Level1')
+    if (this.screen === 'practice') this.game.scene.stop('Lesson')
+    this.screen = 'spellbook'
+    this.question = undefined
+    this.notice = ''
+    this.game.scene.start('Spellbook', { known: this.knownSpells })
+  }
+
+  private startPractice(skill: Skill) {
+    this.game.scene.stop('Spellbook')
     this.screen = 'practice'
-    this.openScene('Lesson')
-    this.notice = intro + ' Соедини два числа с помощью шагов на прямой.'
-    this.startQuestion('add', 'attack')
+    this.practiceSkill = skill
+    this.game.scene.start('Lesson', { motion: this.save.motion })
+    this.notice = ''
+    this.startQuestion(skill, 'attack')
   }
 
   private startQuestion(skill: Skill, phase: Phase) {
@@ -223,16 +246,13 @@ export class GameUI {
     }
     this.question = undefined
     if (this.screen === 'practice') {
-      this.store.update(save => {
-        save.attempts.push(attempt)
-        if (attempt.solved) save.tutorialPending = false
-      })
-      this.notice = attempt.solved ? 'Верно! Луч суммы готов к применению.' : 'Разберём другой пример. Снова можно открыть подсказку.'
+      this.store.update(save => save.attempts.push(attempt))
+      this.notice = attempt.solved ? 'Верно! Заклинание сработало.' : 'Разберём другой пример. Снова можно открыть подсказку.'
       this.phase = 'choose'
-      if (attempt.solved) playSound(this.game, 'addition', this.save.soundVolume)
+      if (attempt.solved) playSound(this.game, attempt.skill === 'add' ? 'addition' : 'compare', this.save.soundVolume)
       if (attempt.solved && this.save.motion) {
         const lesson = this.game.scene.getScene('Lesson') as Lesson
-        lesson.demonstrate()
+        lesson.demonstrate(attempt.skill)
       }
     } else if (guard) {
       if (attempt.solved) {
@@ -252,10 +272,9 @@ export class GameUI {
       })
       this.animateCast(attempt.skill, attempt.solved ? 'hit' : 'miss', () => {
         if (battle.hp <= 0) {
-          const reward = battle.enemy.boss ? 'Хранитель отдал страницу сложения. Здоровье восстановилось.' :
+          const reward = battle.enemy.boss ? 'Открыт «Луч суммы». Его можно опробовать в книге заклинаний. Здоровье восстановилось.' :
             `${battle.enemy.name} побеждён. Получено монет: ${battle.enemy.reward}.`
           this.returnWorld(reward)
-          if (battle.enemy.boss) this.startPractice(reward)
         } else this.prepareEnemyTurn(damage ? '' : 'Заклинание рассеялось.')
       }, damage)
     }
@@ -300,13 +319,23 @@ export class GameUI {
     }
     if (action === 'help' && this.question) this.question.reveal()
     if (action === 'compare' || action === 'add') {
-      const inLesson = this.screen === 'practice' && action === 'add' && !this.question
       const available = this.choosingSpell && (action === 'compare' || this.save.addition)
-      if (!inLesson && !available) return
+      if (!available) return
       this.notice = ''
       this.startQuestion(action, 'attack')
     }
-    if (action === 'practice' && this.save.addition) this.startPractice('Урок сложения.')
+    if (action === 'spellbook' && this.canToggleBook) {
+      if (this.screen === 'spellbook') this.returnWorld()
+      else this.openSpellbook()
+    }
+    if (action.startsWith('practice:') && this.screen === 'spellbook') {
+      const skill = this.knownSpells.find(known => action === 'practice:' + known)
+      if (skill) this.startPractice(skill)
+    }
+    if (action === 'repeat-practice' && this.screen === 'practice' && !this.question) {
+      this.notice = ''
+      this.startQuestion(this.practiceSkill, 'attack')
+    }
     if (action === 'leave') this.returnWorld()
     if (action === 'flee' && this.battle) {
       this.question = undefined
@@ -407,7 +436,7 @@ export class GameUI {
     const { battle } = this
     const ordinary = enemies.filter(enemy => !enemy.boss && defeated.includes(enemy.id)).length
     const hud = this.game.scene.getScene('Hud') as Hud
-    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, addition: this.save.addition, choosingSpell: this.choosingSpell, canHeal: this.canHeal })
+    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, addition: this.save.addition, choosingSpell: this.choosingSpell, canHeal: this.canHeal, canToggleBook: this.canToggleBook })
     const enemySummary = battle ? ` Здоровье противника ${Math.max(0, battle.hp)} из ${battle.rules.hp}.` : ''
     const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${this.save.addition ? 2 : 1} из 2.` + enemySummary
     if (get('hud').textContent !== summary) get('hud').textContent = summary
@@ -420,8 +449,8 @@ export class GameUI {
       notice: this.animating && !this.enemyPreparing ? '' : this.notice,
       motion: this.save.motion, actions, safe,
     })
-    get('location').textContent = battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : 'Лесная роща'
-    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? 'Практика сложения' : `Враги ${ordinary} / 3`
+    get('location').textContent = battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : this.screen === 'spellbook' ? 'Книга заклинаний' : 'Лесная роща'
+    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spells[this.practiceSkill].name : this.screen === 'spellbook' ? '' : `Враги ${ordinary} / 3`
     get('storage').textContent = this.store.available ? 'Прогресс хранится в этом браузере.' : 'Браузер не смог сохранить прогресс. Он доступен до закрытия страницы.'
     const controls = get('controls')
     if (controls.dataset.screen !== this.screen) {
@@ -451,15 +480,15 @@ export class GameUI {
     }
     if (this.screen === 'battle') return [{ id: 'flee', label: 'Отступить' }]
     if (this.screen === 'practice') {
-      const leave = { id: 'leave', label: 'В рощу' }
-      return this.question ? [leave] : [{ id: 'add', label: 'Следующий пример' }, leave]
+      const book = { id: 'spellbook', label: 'К заклинаниям' }
+      return this.question ? [book] : [{ id: 'repeat-practice', label: 'Следующий пример' }, book]
     }
-    return this.save.addition ? [{ id: 'practice', label: 'Урок сложения' }] : []
+    return this.screen === 'spellbook' ? [{ id: 'leave', label: 'Вернуться в рощу' }] : []
   }
 
   private panelContent(actions: CanvasAction[], safe: string) {
     const title = this.screen === 'tavern' ? 'Таверна' : this.battle?.enemy.name ??
-      (this.screen === 'practice' ? 'Урок сложения' : 'Лесная роща')
+      (this.screen === 'practice' ? spells[this.practiceSkill].name : this.screen === 'spellbook' ? 'Книга заклинаний' : 'Лесная роща')
     const note = this.notice ? `<p role="status">${this.notice}</p>` : ''
     return `<h2 tabindex="-1">${title}</h2>${note}
       ${this.screen === 'tavern' ? `<p>${safe}</p>` : ''}
@@ -468,6 +497,9 @@ export class GameUI {
         ${this.save.addition ? button('add', spells.add.name + ' · сложение') : ''}
       </div>` : ''}
       ${this.question ? this.questionContent() : ''}
+      ${this.screen === 'spellbook' ? this.knownSpells.map(skill =>
+        button('practice:' + skill, spells[skill].name)).join('') : ''}
+      ${this.screen === 'world' ? button('spellbook', 'Книга заклинаний') : ''}
       ${actions.map(action => button(action.id, action.label, action.disabled)).join('')}
       ${this.canHeal ? button('heal', 'Выпить зелье · +16 здоровья') : ''}`
   }
