@@ -8,8 +8,10 @@ import { lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/sa
 import { enemies, spawn, tavern } from './game/world'
 import type { Enemy } from './game/world'
 import type Level1 from './scenes/level1'
+import { inventoryFrame } from './scenes/actions'
 import type Actions from './scenes/actions'
-import type { CanvasAction } from './scenes/actions'
+import { viewWidth, viewHeight } from './scenes/art'
+import type { CanvasAction, TavernInventory } from './scenes/actions'
 import { tavernObjects } from './scenes/tavern'
 import type Tavern from './scenes/tavern'
 import type { TavernArea } from './scenes/tavern'
@@ -36,6 +38,7 @@ export class GameUI {
   private store = new SaveStore()
   private screen: Screen = 'world'
   private tavernArea: TavernArea = 'bar'
+  private restedAtHearth = false
   private tavernMenu: 'bartender' | 'safe' | undefined
   private practiceSkill: Skill = 'compare'
   private phase: Phase = 'choose'
@@ -71,12 +74,27 @@ export class GameUI {
       const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]')
       if (target) this.run(target.dataset.action!)
     })
+    document.addEventListener('pointerdown', event => this.dismissInventoryOutside(event), { capture: true, passive: true })
     document.addEventListener('keydown', event => this.keydown(event))
     document.addEventListener('keyup', event => {
       if (this.heldMovement.delete(event.code || event.key)) this.updateDirection()
     })
     window.addEventListener('blur', () => this.clearMovement())
     this.render()
+  }
+
+  private dismissInventoryOutside(event: PointerEvent) {
+    if (this.screen !== 'tavern' || this.modal.open || !this.tavernMenu) return
+    if (event.target instanceof Element && event.target.closest('#panel')) return
+
+    if (event.target === this.game.canvas) {
+      const canvas = this.game.canvas.getBoundingClientRect()
+      const x = (event.clientX - canvas.left) * viewWidth / canvas.width
+      const y = (event.clientY - canvas.top) * viewHeight / canvas.height
+      if (Math.abs(x - inventoryFrame.x) <= inventoryFrame.width / 2 &&
+          Math.abs(y - inventoryFrame.y) <= inventoryFrame.height / 2) return
+    }
+    this.run('close-inventory')
   }
 
   private get choosingSpell() { return this.screen === 'battle' && this.phase === 'choose' && !this.question && !this.animating }
@@ -120,6 +138,7 @@ export class GameUI {
   private enterTavern(area: TavernArea) {
     if (this.screen === 'tavern') this.game.scene.stop('Tavern')
     else {
+      this.restedAtHearth = false
       this.world.lock(true)
       this.game.scene.sleep('Level1')
     }
@@ -368,7 +387,10 @@ export class GameUI {
     if (action === 'heal') this.drinkPotion()
     if (action.startsWith('visit:') && this.screen === 'tavern') this.tavernScene.visit(action.slice(6))
     if (action.startsWith('tavern:') && this.screen === 'tavern') this.useTavernObject(action.slice(7))
-    if (this.screen === 'tavern') this.useTavernMenu(action)
+    if (this.screen === 'tavern') {
+      if (action === 'close-inventory') this.tavernMenu = undefined
+      else this.useTavernMenu(action)
+    }
     const keyboardHelp = (action === 'help' || action === 'replay') &&
       document.activeElement?.matches('.keyboard-quiz button')
     this.render(action !== 'replay' && !keyboardHelp)
@@ -421,8 +443,7 @@ export class GameUI {
         this.world.relocate(tavern)
         break
       case 'hearth':
-        this.store.update(save => { save.hp = maxHealth })
-        this.notice = 'Ты отдохнул у очага. Здоровье восстановлено.'
+        this.restAtHearth()
         break
       case 'bed':
         this.store.update(save => {
@@ -434,16 +455,35 @@ export class GameUI {
     }
   }
 
+  private restAtHearth() {
+    this.noticeRevision++
+    if (this.restedAtHearth) {
+      this.notice = '«Что-то там жарко. Пора заняться делами».'
+      return
+    }
+    const missingHealth = maxHealth - this.save.hp
+    if (missingHealth <= 0) {
+      this.notice = '«У меня есть дела поважнее».'
+      return
+    }
+    const gain = Math.min(missingHealth, 2 + Math.floor(Math.random() * 3))
+    this.store.update(save => { save.hp += gain })
+    this.restedAtHearth = true
+    this.tavernScene.showHealing(gain)
+    this.notice = 'Ты отдохнул у очага. Тебе стало лучше.'
+  }
+
   private useTavernMenu(action: string) {
     const { bag } = this.save
     if (this.tavernMenu === 'bartender') {
       if (action === 'buy' && bag.coins >= potionCost) {
         this.store.update(save => { save.bag.coins -= potionCost; save.bag.potions++ })
+        this.noticeRevision++
         this.notice = 'Зелье в сумке.'
       }
       if (action === 'rent' && !this.save.roomRented && bag.coins >= roomCost) {
         this.store.update(save => { save.bag.coins -= roomCost; save.roomRented = true })
-        this.notice = 'Комната снята. Поднимись по лестнице.'
+        this.notice = 'Ключ от комнаты у тебя. Поднимись по лестнице.'
       }
     }
     if (this.tavernMenu !== 'safe') return
@@ -457,6 +497,7 @@ export class GameUI {
       to[item] += from[item]
       from[item] = 0
     })
+    this.noticeRevision++
     this.notice = deposit ? 'Вещи в сейфе.' : 'Вещи в сумке.'
   }
 
@@ -487,6 +528,10 @@ export class GameUI {
   private keydown(event: KeyboardEvent) {
     if (this.modal.open || event.altKey || event.ctrlKey || event.metaKey ||
         (event.target as Element | null)?.matches('input, select, textarea')) return
+    if (event.key === 'Escape' && this.screen === 'tavern' && this.tavernMenu && !event.defaultPrevented) {
+      this.run('close-inventory')
+      return
+    }
     let action: string | undefined
     if (this.screen === 'world') {
       const direction = keys[event.key.toLowerCase()] ?? keys[event.key]
@@ -524,13 +569,11 @@ export class GameUI {
     this.quiz.show(this.question, this.phase === 'guard', this.save.motion)
     const actions = this.canvasActions()
     const actionScene = this.game.scene.getScene('Actions') as Actions
-    const menuTitle = this.tavernMenu === 'safe'
-      ? `В сейфе · монеты ${this.save.safe.coins}, зелья ${this.save.safe.potions}`
-      : this.tavernMenu === 'bartender' ? 'Бармен' : ''
+    const inventory = this.tavernInventory()
     actionScene.show({
       screen: this.screen, question: !!this.question,
       notice: this.animating && !this.enemyPreparing ? '' : this.notice,
-      motion: this.save.motion, actions, menuTitle, noticeRevision: this.noticeRevision,
+      motion: this.save.motion, actions, inventory, noticeRevision: this.noticeRevision,
     })
     get('location').textContent = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : 'Таверна') : battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : this.screen === 'spellbook' ? 'Книга заклинаний' : 'Лесная роща'
     get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spells[this.practiceSkill].name : (this.screen === 'spellbook' || this.screen === 'tavern') ? '' : `Враги ${defeatedOrdinary} / ${ordinary.length}`
@@ -542,7 +585,7 @@ export class GameUI {
         <div class="directions" aria-label="Движение">${[['left', 'Влево', '←'], ['up', 'Вверх', '↑'], ['down', 'Вниз', '↓'], ['right', 'Вправо', '→']].map(([key, title, symbol]) =>
           `<button type="button" data-action="${key}" aria-label="${title}">${symbol}</button>`).join('')}</div>` : ''
     }
-    get('panel').innerHTML = this.panelContent(actions, menuTitle)
+    get('panel').innerHTML = this.panelContent(actions, inventory)
     get('panel').setAttribute('aria-busy', String(this.animating))
     for (const control of get('menu').querySelectorAll('button')) control.disabled = this.animating
     if (focus) get('panel').querySelector<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true })
@@ -550,26 +593,6 @@ export class GameUI {
 
   private canvasActions(): CanvasAction[] {
     if (this.animating) return []
-    if (this.screen === 'tavern') {
-      const { bag, safe, roomRented } = this.save
-      if (this.tavernMenu === 'bartender') {
-        return [
-          { id: 'buy', label: `Купить зелье · ${potionCost} монеты`, disabled: bag.coins < potionCost },
-          roomRented
-            ? { id: 'rent', label: 'Комната уже снята', disabled: true }
-            : { id: 'rent', label: `Снять комнату · ${roomCost} монеты`, disabled: bag.coins < roomCost },
-        ]
-      }
-      if (this.tavernMenu === 'safe') {
-        return [
-          { id: 'deposit:coins', label: 'Положить монеты', disabled: !bag.coins },
-          { id: 'deposit:potions', label: 'Положить зелья', disabled: !bag.potions },
-          { id: 'withdraw:coins', label: 'Забрать монеты', disabled: !safe.coins },
-          { id: 'withdraw:potions', label: 'Забрать зелья', disabled: !safe.potions },
-        ]
-      }
-      return []
-    }
     if (this.screen === 'battle') return [{ id: 'flee', label: 'Отступить' }]
     if (this.screen === 'practice') {
       const book = { id: 'spellbook', label: 'К заклинаниям' }
@@ -578,14 +601,59 @@ export class GameUI {
     return this.screen === 'spellbook' ? [{ id: 'leave', label: 'Вернуться в рощу' }] : []
   }
 
-  private panelContent(actions: CanvasAction[], menuTitle: string) {
+  private tavernInventory(): TavernInventory | undefined {
+    if (this.screen !== 'tavern' || !this.tavernMenu) return
+    const { bag, safe, roomRented } = this.save
+    if (this.tavernMenu === 'safe') {
+      return {
+        player: {
+          title: 'Герой',
+          slots: [
+            { item: 'coin', amount: bag.coins, action: { id: 'deposit:coins', label: `Положить монеты · ${bag.coins}` } },
+            { item: 'potion', amount: bag.potions, action: { id: 'deposit:potions', label: `Положить зелья · ${bag.potions}` } },
+          ],
+        },
+        other: {
+          title: 'Сейф',
+          slots: [
+            { item: 'coin', amount: safe.coins, action: { id: 'withdraw:coins', label: `Забрать монеты · ${safe.coins}` } },
+            { item: 'potion', amount: safe.potions, action: { id: 'withdraw:potions', label: `Забрать зелья · ${safe.potions}` } },
+          ],
+        },
+      }
+    }
+    return {
+      player: {
+        title: 'Герой',
+        slots: [
+          { item: 'coin', amount: bag.coins },
+          { item: 'potion', amount: bag.potions },
+          { item: 'key', amount: roomRented ? 1 : 0 },
+        ],
+      },
+      other: {
+        title: 'Бармен',
+        slots: [
+          { item: 'potion', amount: '∞', price: potionCost,
+            action: { id: 'buy', label: `Купить зелье · ${potionCost} монеты`, disabled: bag.coins < potionCost } },
+          { item: 'key', amount: roomRented ? 0 : 1, price: roomCost,
+            action: { id: 'rent', label: `Купить ключ · ${roomCost} монеты`, disabled: bag.coins < roomCost } },
+        ],
+      },
+    }
+  }
+
+  private panelContent(actions: CanvasAction[], inventory?: TavernInventory) {
     const title = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : 'Таверна') : this.battle?.enemy.name ??
       (this.screen === 'practice' ? spells[this.practiceSkill].name : this.screen === 'spellbook' ? 'Книга заклинаний' : 'Лесная роща')
     const note = this.notice ? `<p role="status">${this.notice}</p>` : ''
     return `<h2 tabindex="-1">${title}</h2>${note}
       ${this.screen === 'tavern' ? tavernObjects(this.tavernArea).map(object =>
         button('visit:' + object.id, object.label)).join('') : ''}
-      ${menuTitle ? `<p>${menuTitle}</p>` : ''}
+      ${inventory ? [inventory.player, inventory.other].map(side => `<div aria-label="${side.title}">
+          ${side.slots.filter(slot => slot.amount && slot.action).map(({ action }) =>
+            button(action!.id, action!.label, action!.disabled)).join('')}
+        </div>`).join('') + button('close-inventory', 'Закрыть инвентарь') : ''}
       ${this.choosingSpell ? `<div class="keyboard-spells" aria-label="Заклинания">
         ${button('compare', spells.compare.name + ' · сравнение')}
         ${this.save.addition ? button('add', spells.add.name + ' · сложение') : ''}

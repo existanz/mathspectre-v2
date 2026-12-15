@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
 import barUrl from '../assets/tavern/bar.png'
+import shelfUrl from '../assets/tavern/shelf.png'
+import potionsUrl from '../assets/tavern/potions.png'
 import roomUrl from '../assets/tavern/room.png'
 import bartenderUrl from '../assets/charasters/bartender.png'
 import { showHealthChange } from './floating-number'
@@ -21,9 +23,15 @@ const objects = {
   ],
 } as const
 
+const roomFloorTop = 218
+const roomAisle = 322
+const roomFurniture = objects.room.map(({ x, y, width, height }) =>
+  new Phaser.Geom.Rectangle(x - width / 2, y - height / 2, width, height))
+
 export const tavernObjects = (area: TavernArea) => objects[area]
 
 export default class Tavern extends Phaser.Scene {
+  private walk?: Phaser.Tweens.TweenChain
   private walker!: Phaser.GameObjects.Sprite
   private motion = true
   private area: TavernArea = 'bar'
@@ -33,14 +41,21 @@ export default class Tavern extends Phaser.Scene {
   preload() {
     if (!this.textures.exists('bartender')) this.load.image('bartender', bartenderUrl)
     if (!this.textures.exists('tavern-bar')) this.load.image('tavern-bar', barUrl)
+    if (!this.textures.exists('tavern-shelf')) this.load.image('tavern-shelf', shelfUrl)
+    if (!this.textures.exists('tavern-potions')) this.load.image('tavern-potions', potionsUrl)
     if (!this.textures.exists('tavern-room')) this.load.image('tavern-room', roomUrl)
   }
 
   create({ area, motion }: { area: TavernArea; motion: boolean }) {
+    this.walk = undefined
     this.motion = motion
     this.area = area
     this.add.image(0, 0, 'tavern-' + area).setOrigin(0)
-    if (area === 'bar') this.add.image(382, 156, 'bartender').setDisplaySize(64, 64).setCrop(0, 0, 48, 37)
+    if (area === 'bar') {
+      this.add.image(382, 138, 'tavern-shelf')
+      this.add.image(382, 156, 'bartender').setDisplaySize(64, 64).setCrop(0, 0, 48, 37)
+      this.add.image(466, 181, 'tavern-potions').setOrigin(.5, 1)
+    }
     this.walker = hero(this, area === 'room' ? 632 : 610, area === 'room' ? 318 : 278, motion)
       .setDisplaySize(72, 72).setOrigin(.5, .61).setDepth(2)
     for (const object of objects[area]) {
@@ -73,25 +88,46 @@ export default class Tavern extends Phaser.Scene {
   }
 
   private walkOnFloor(pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) {
-    const floorTop = this.area === 'room' ? 306 : 246
+    const floorTop = this.area === 'room' ? roomFloorTop : 246
     if (hits.length || pointer.y < floorTop) return
-    this.walkTo(Phaser.Math.Clamp(pointer.x, 40, 728), Phaser.Math.Clamp(pointer.y, floorTop, 388))
+    const x = Phaser.Math.Clamp(pointer.x, 40, 728)
+    const y = Phaser.Math.Clamp(pointer.y, floorTop, 388)
+    if (this.area === 'room' && roomFurniture.some(furniture => furniture.contains(x, y))) return
+    this.walkTo(x, y)
   }
 
   private walkTo(x: number, y: number, arrive?: () => void) {
     const walker = this.walker
-    this.tweens.killTweensOf(walker)
-    const duration = Math.hypot(x - walker.x, y - walker.y) * 2
-    if (!this.motion || duration < 25) {
+    this.walk?.stop()
+    const direct = new Phaser.Geom.Line(walker.x, walker.y, x, y)
+    const blocked = this.area === 'room' &&
+      roomFurniture.some(furniture => Phaser.Geom.Intersects.LineToRectangle(direct, furniture))
+    const points = blocked ? [{ x: walker.x, y: roomAisle }, { x, y: roomAisle }, { x, y }] : [{ x, y }]
+    let previous = { x: walker.x, y: walker.y }
+    const legs = points.map(point => {
+      const duration = Math.hypot(point.x - previous.x, point.y - previous.y) * 2
+      previous = point
+      return { ...point, duration }
+    }).filter(leg => leg.duration > 0)
+
+    if (!this.motion || !legs.length) {
       walker.setPosition(x, y)
+      setIdle(walker, this.motion)
       arrive?.()
       return
     }
-    if (x !== walker.x) walker.setFlipX(x < walker.x)
     walker.play('hero-walk', true)
-    this.tweens.add({
-      targets: walker, x, y, duration,
-      onComplete: () => { setIdle(walker, this.motion); arrive?.() },
+    this.walk = this.tweens.chain({
+      targets: walker,
+      tweens: legs.map(leg => ({
+        ...leg,
+        onStart: () => { if (leg.x !== walker.x) walker.setFlipX(leg.x < walker.x) },
+      })),
+      onComplete: () => {
+        this.walk = undefined
+        setIdle(walker, this.motion)
+        arrive?.()
+      },
     })
   }
 

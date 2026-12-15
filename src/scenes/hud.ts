@@ -14,8 +14,8 @@ interface HudState {
 }
 
 export const hudHeight = 52
-const iconsKey = 'hud-icons'
-const iconFrames = { coin: 0, potion: 1, page: 2, expand: 3, collapse: 4 }
+export const hudIconsKey = 'hud-icons'
+export const hudIconFrames = { coin: 0, potion: 1, page: 2, expand: 3, collapse: 4 }
 const healthWidth = 210
 const spellSize = 100
 const spellGap = 10
@@ -43,8 +43,8 @@ export default class Hud extends Phaser.Scene {
   constructor() { super('Hud') }
 
   preload() {
-    if (!this.textures.exists(iconsKey)) {
-      this.load.spritesheet(iconsKey, iconsUrl, { frameWidth: 32, frameHeight: 32 })
+    if (!this.textures.exists(hudIconsKey)) {
+      this.load.spritesheet(hudIconsKey, iconsUrl, { frameWidth: 32, frameHeight: 32 })
     }
   }
 
@@ -62,9 +62,9 @@ export default class Hud extends Phaser.Scene {
     this.bookButton.on('pointerover', () => this.bookButton?.setFillStyle(0x466763, .22))
     this.bookButton.on('pointerout', () => this.bookButton?.setFillStyle(0x263936, 0))
     this.bookButton.on('pointerdown', () => this.game.events.emit('canvas-action', 'spellbook'))
-    this.add.image(278, 27, iconsKey, iconFrames.coin)
-    this.add.image(434, 27, iconsKey, iconFrames.potion)
-    this.add.image(590, 27, iconsKey, iconFrames.page)
+    this.add.image(278, 27, hudIconsKey, hudIconFrames.coin)
+    this.add.image(434, 27, hudIconsKey, hudIconFrames.potion)
+    this.add.image(590, 27, hudIconsKey, hudIconFrames.page)
     const value = (x: number) => this.text(x, 27, '', 22, '#fff3da')
       .setOrigin(0, .5).setStroke('#10191a', 5)
     this.values = [value(20 + healthWidth / 2).setOrigin(.5), value(304), value(459), value(615)]
@@ -104,8 +104,8 @@ export default class Hud extends Phaser.Scene {
     const y = 27
     const button = this.add.rectangle(x, y, 44, 44, 0x263936, 0)
       .setInteractive({ useHandCursor: true })
-    const icon = this.add.image(x, y, iconsKey, iconFrames.expand)
-    const draw = (active: boolean) => icon.setFrame(active ? iconFrames.collapse : iconFrames.expand)
+    const icon = this.add.image(x, y, hudIconsKey, hudIconFrames.expand)
+    const draw = (active: boolean) => icon.setFrame(active ? hudIconFrames.collapse : hudIconFrames.expand)
     button.on('pointerover', () => button.setFillStyle(0x466763, .22))
     button.on('pointerout', () => button.setFillStyle(0x263936, 0))
     button.on('pointerup', () => this.game.events.emit('toggle-fullscreen'))

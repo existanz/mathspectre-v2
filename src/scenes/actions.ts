@@ -1,10 +1,35 @@
 import Phaser from 'phaser'
-import { viewWidth } from './art'
+import inventoryUrl from '../assets/tavern/inventory.png'
+import roomKeyUrl from '../assets/tavern/room-key.png'
+import coinsUrl from '../assets/tavern/inventory-coins.png'
+import potionUrl from '../assets/tavern/inventory-potion.png'
+import { viewHeight, viewWidth } from './art'
+
+const inventoryItemTextures = { coin: 'tavern-inventory-coins', potion: 'tavern-inventory-potion', key: 'tavern-room-key' }
+
+export const inventoryFrame = { x: 384, y: 345, width: 528, height: 134 }
 
 export interface CanvasAction {
   id: string
   label: string
   disabled?: boolean
+}
+
+interface InventorySlot {
+  item: 'coin' | 'potion' | 'key'
+  amount: number | '∞'
+  price?: number
+  action?: CanvasAction
+}
+
+interface InventorySide {
+  title: string
+  slots: InventorySlot[]
+}
+
+export interface TavernInventory {
+  player: InventorySide
+  other: InventorySide
 }
 
 interface ActionState {
@@ -14,7 +39,7 @@ interface ActionState {
   noticeRevision: number
   motion: boolean
   actions: CanvasAction[]
-  menuTitle: string
+  inventory?: TavernInventory
 }
 
 export default class Actions extends Phaser.Scene {
@@ -25,23 +50,24 @@ export default class Actions extends Phaser.Scene {
 
   constructor() { super('Actions') }
 
+  preload() {
+    this.load.image('tavern-inventory', inventoryUrl)
+    this.load.image(inventoryItemTextures.key, roomKeyUrl)
+    this.load.image(inventoryItemTextures.coin, coinsUrl)
+    this.load.image(inventoryItemTextures.potion, potionUrl)
+  }
+
   create() {
     this.drawn = this.add.group()
   }
 
-  show({ screen, question, notice, motion, actions, menuTitle, noticeRevision }: ActionState) {
+  show({ screen, question, notice, motion, actions, inventory, noticeRevision }: ActionState) {
     if (!this.drawn) return
     this.drawn.clear(true, true)
     this.showNotice(screen, question ? '' : notice, motion, noticeRevision)
     if (screen === 'spellbook') return
     if (screen === 'tavern') {
-      if (!actions.length) return
-      const top = actions.length > 2 ? 281 : 318
-      this.drawn.add(this.add.rectangle(98, top, 572, 412 - top, 0x2a211d, .97).setOrigin(0)
-        .setStrokeStyle(2, 0xa68158))
-      this.text(384, top + 16, menuTitle, 18, '#ffdda2')
-      actions.forEach((action, i) => this.button(action, i % 2 ? 526 : 242,
-        top + 49 + Math.floor(i / 2) * 41, 267, 37, 17))
+      if (inventory) this.showInventory(inventory)
       return
     }
 
@@ -50,6 +76,48 @@ export default class Actions extends Phaser.Scene {
     } else {
       actions.forEach((action, i) => this.button(action, 622 - i * 251, 374, 235, 57, 22))
     }
+  }
+
+  private showInventory({ player, other }: TavernInventory) {
+    this.drawn?.add(this.add.rectangle(viewWidth / 2, viewHeight / 2, viewWidth, viewHeight, 0x110e10, .18))
+
+    const { x, y, width, height } = inventoryFrame
+    this.drawn?.add(this.add.image(x, y, 'tavern-inventory').setDisplaySize(width, height).setInteractive())
+
+    this.inventorySide(player, 253)
+    this.inventorySide(other, 515)
+  }
+
+  private inventorySide(side: InventorySide, x: number) {
+    this.text(x, 302, side.title, 20, '#ffdda2').setFontFamily('Georgia, serif')
+    const y = 362
+    side.slots.forEach((slot, i) => {
+      const center = x + (i - (side.slots.length - 1) / 2) * 70
+      const tile = this.add.rectangle(center, y, 62, 65, 0x352923).setStrokeStyle(1, 0x896348)
+      this.drawn?.add(tile)
+      this.drawn?.add(this.add.rectangle(center, y - 28, 52, 1, 0xb28b60, .55))
+      this.drawn?.add(this.add.rectangle(center, y + 28, 52, 1, 0x1b1412))
+      if (!slot.amount) return
+
+      const enabled = slot.action && !slot.action.disabled
+      const iconY = y - (slot.price === undefined ? 4 : 12)
+      this.drawn?.add(this.add.image(center, iconY, inventoryItemTextures[slot.item]))
+      if (slot.item !== 'key') {
+        this.text(center + 20, iconY + 13, String(slot.amount), 15).setStroke('#211715', 3)
+      }
+      if (slot.price !== undefined) {
+        this.drawn?.add(this.add.rectangle(center, y + 21, 39, 17, 0x211715).setStrokeStyle(1, 0x876349))
+        this.drawn?.add(this.add.image(center - 9, y + 22, inventoryItemTextures.coin).setDisplaySize(16, 16))
+        this.text(center + 6, y + 22, String(slot.price), 16, enabled ? '#ffdda2' : '#c8a9a0')
+      }
+      if (enabled && slot.action) {
+        const id = slot.action.id
+        tile.setInteractive({ useHandCursor: true })
+          .on('pointerover', () => tile.setFillStyle(0x684d34).setStrokeStyle(2, 0xf3cb88))
+          .on('pointerout', () => tile.setFillStyle(0x352923).setStrokeStyle(1, 0x896348))
+          .on('pointerdown', () => this.game.events.emit('canvas-action', id))
+      }
+    })
   }
 
   private showNotice(screen: ActionState['screen'], notice: string, motion: boolean, revision: number) {
