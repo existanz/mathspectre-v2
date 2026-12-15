@@ -9,6 +9,7 @@ import { paintWorld, preloadArt, tileSize } from './art'
 import { prepareSprites, preloadSprites, setIdle, enemy, hero, enemies1 } from './sprites'
 
 const cameraFollowLerp = .12
+const heroStepDuration = 145
 const patrolSpeed = 44
 const pursuitSpeed = 84
 const sightRadius = tileSize * 3.5
@@ -22,6 +23,7 @@ interface Patrol {
   enemy: Enemy
   sprite: Phaser.GameObjects.Sprite
   label: Phaser.GameObjects.Text
+  labelOffset: number
   route: Point[]
   leg: number
   pursuing: boolean
@@ -74,10 +76,14 @@ export default class Level1 extends Phaser.Scene {
         const segment = routeTo(route[route.length - 1], corner, [tavern])
         route.push(...segment)
       }
+      const sprite = enemy(this, this.enemySheet, nmy.appearance, center(nmy.x), center(nmy.y), this.motion)
+      if (nmy.boss) sprite.setDisplaySize(56, 56).setOrigin(.5, .65)
+      const labelOffset = nmy.boss ? 46 : 29
       return {
         enemy: nmy,
-        sprite: enemy(this, this.enemySheet, nmy.id, center(nmy.x), center(nmy.y), this.motion),
-        label: this.label(nmy.name, nmy, '#edf1d7', 29),
+        sprite,
+        label: this.label(nmy.name, nmy, '#edf1d7', labelOffset),
+        labelOffset,
         route,
         leg: 0,
         pursuing: false,
@@ -85,7 +91,8 @@ export default class Level1 extends Phaser.Scene {
         wait: i * 275,
       }
     })
-    this.hero = hero(this, center(this.position.x), center(this.position.y), this.motion).setDepth(2)
+    this.hero = hero(this, center(this.position.x), center(this.position.y), this.motion)
+      .setDisplaySize(44, 44).setOrigin(.5, .63).setDepth(2)
     const camera = this.cameras.main
     const lerp = this.motion ? cameraFollowLerp : 1
     camera.setBounds(0, -hudHeight, width, height + hudHeight)
@@ -180,7 +187,7 @@ export default class Level1 extends Phaser.Scene {
 
   private placePatrol(patrol: Patrol, x: number, y: number) {
     patrol.sprite.setPosition(x, y)
-    patrol.label.setPosition(x, y - 29)
+    patrol.label.setPosition(x, y - patrol.labelOffset)
   }
 
   private updatePatrols(delta: number) {
@@ -315,7 +322,7 @@ export default class Level1 extends Phaser.Scene {
     const dx = target.x - this.position.x
     const dy = target.y - this.position.y
     if (dx) this.hero.setFlipX(dx < 0)
-    this.stepping = { target, elapsed: 0, duration: 105 * Math.hypot(dx, dy) }
+    this.stepping = { target, elapsed: 0, duration: heroStepDuration * Math.hypot(dx, dy) }
     if (this.motion) this.hero.play('hero-walk', true)
     return true
   }

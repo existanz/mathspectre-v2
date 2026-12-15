@@ -52,11 +52,25 @@ export function routeTo(start: Point, destination: Point, blocked: Point[]): Poi
   return []
 }
 
-export const enemies = [
-  { id: 'moss' as const, name: 'Моховик', x: 9, y: 32, hp: 18, damage: 3, reward: 4 },
-  { id: 'root' as const, name: 'Корешок', x: 19, y: 27, hp: 24, damage: 4, reward: 5 },
-  { id: 'shade' as const, name: 'Тихий дух', x: 36, y: 12, hp: 26, damage: 4, reward: 6 },
-  { id: 'guardian' as const, name: 'Хранитель рощи', x: 53, y: 6, hp: 36, damage: 5, reward: 0, boss: true },
-]
+export type EnemyAppearance = 'moss' | 'root' | 'shade' | 'guardian'
 
-export type Enemy = typeof enemies[number]
+export interface Enemy extends Point {
+  id: string
+  appearance: EnemyAppearance
+  name: string
+  hp: number
+  damage: number
+  reward: number
+  boss?: boolean
+}
+
+export const enemies: readonly Enemy[] = [
+  { id: 'moss', appearance: 'moss', name: 'Моховик', x: 9, y: 32, hp: 18, damage: 3, reward: 4 },
+  { id: 'root', appearance: 'root', name: 'Корешок', x: 19, y: 27, hp: 24, damage: 4, reward: 5 },
+  { id: 'shade', appearance: 'shade', name: 'Тихий дух', x: 36, y: 12, hp: 26, damage: 4, reward: 6 },
+  { id: 'moss-west', appearance: 'moss', name: 'Мшистый бродяга', x: 14, y: 15, hp: 20, damage: 3, reward: 4 },
+  { id: 'root-south', appearance: 'root', name: 'Сухой корень', x: 25, y: 35, hp: 22, damage: 4, reward: 5 },
+  { id: 'moss-east', appearance: 'moss', name: 'Каменный моховик', x: 45, y: 29, hp: 24, damage: 4, reward: 5 },
+  { id: 'shade-east', appearance: 'shade', name: 'Блуждающий дух', x: 50, y: 16, hp: 28, damage: 4, reward: 6 },
+  { id: 'guardian', appearance: 'guardian', name: 'Хранитель рощи', x: 53, y: 6, hp: 36, damage: 5, reward: 0, boss: true },
+]

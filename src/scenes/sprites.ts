@@ -1,20 +1,22 @@
 import type Phaser from 'phaser'
-import heroUrl from '../assets/charasters/hero.png'
-import enemies1Url from '../assets/charasters/enemies1.png'
+import type { EnemyAppearance } from '../game/world'
+import heroUrl from '../assets/charasters/hero-v2.png'
+import enemies1Url from '../assets/charasters/enemies1-v2.png'
 import spellsUrl from '../assets/spells.png'
 
-export type Enemy = 'moss' | 'root' | 'shade' | 'guardian'
 export type Effect = 'compare' | 'add' | 'enemy' | 'shield' | 'impact'
 
 export interface EnemySheet<T extends string> {
   key: string
   url: string
+  frameSize?: number
   rows: readonly { id: T; idleFrameRate: number }[]
 }
 
-export const enemies1: EnemySheet<Enemy> = {
+export const enemies1: EnemySheet<EnemyAppearance> = {
   key: 'enemies1',
   url: enemies1Url,
+  frameSize: 64,
   rows: [
     { id: 'moss', idleFrameRate: 3 },
     { id: 'root', idleFrameRate: 3 },
@@ -27,10 +29,12 @@ const effects: Effect[] = ['compare', 'add', 'enemy', 'shield', 'impact']
 const framesPerRow = 8
 
 export function preloadSprites<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>) {
-  const size = { frameWidth: 32, frameHeight: 32 }
-  if (!scene.textures.exists('hero')) scene.load.spritesheet('hero', heroUrl, size)
-  if (!scene.textures.exists(sheet.key)) scene.load.spritesheet(sheet.key, sheet.url, size)
-  if (!scene.textures.exists('spells')) scene.load.spritesheet('spells', spellsUrl, size)
+  const loadSheet = (key: string, url: string, size: number) => {
+    if (!scene.textures.exists(key)) scene.load.spritesheet(key, url, { frameWidth: size, frameHeight: size })
+  }
+  loadSheet('hero', heroUrl, 64)
+  loadSheet(sheet.key, sheet.url, sheet.frameSize ?? 32)
+  loadSheet('spells', spellsUrl, 32)
 }
 
 export function prepareSprites<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>) {
@@ -57,13 +61,13 @@ export function prepareSprites<T extends string>(scene: Phaser.Scene, sheet: Ene
 
 export function enemy<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>, kind: NoInfer<T>, x: number, y: number, motion: boolean) {
   const row = sheet.rows.findIndex(({ id }) => id === kind)
-  const sprite = scene.add.sprite(x, y, sheet.key, row * framesPerRow).setName(`${sheet.key}-${kind}`)
+  const sprite = scene.add.sprite(x, y, sheet.key, row * framesPerRow).setName(`${sheet.key}-${kind}`).setDisplaySize(32, 32)
   if (motion) setIdle(sprite, true)
   return sprite
 }
 
 export function hero(scene: Phaser.Scene, x: number, y: number, motion: boolean) {
-  const sprite = scene.add.sprite(x, y, 'hero', 0).setName('hero')
+  const sprite = scene.add.sprite(x, y, 'hero', 0).setName('hero').setDisplaySize(32, 32)
   if (motion) setIdle(sprite, true)
   return sprite
 }

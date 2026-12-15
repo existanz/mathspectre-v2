@@ -3,7 +3,8 @@ import { showHealthChange } from './floating-number'
 import type { Skill } from '../game/math'
 import { paintGround } from './art'
 import { enemy, hero, setIdle, spellEffect } from './sprites'
-import type { Enemy, EnemySheet } from './sprites'
+import type { EnemySheet } from './sprites'
+import type { EnemyAppearance } from '../game/world'
 
 function paintClearing(scene: Phaser.Scene) {
   paintGround(scene)
@@ -21,10 +22,10 @@ export class Arena extends Phaser.Scene {
 
   constructor() { super('Arena') }
 
-  create(data: { enemy: Enemy; enemySheet: EnemySheet<Enemy>; enemyMaxHealth: number; motion: boolean }) {
+  create(data: { enemy: EnemyAppearance; enemySheet: EnemySheet<EnemyAppearance>; enemyMaxHealth: number; motion: boolean }) {
     paintClearing(this)
-    this.hero = hero(this, 215, 245, data.motion).setScale(3)
-    this.enemy = enemy(this, data.enemySheet, data.enemy, 553, 245, data.motion).setScale(3).setFlipX(true)
+    this.hero = hero(this, 215, 245, data.motion).setDisplaySize(96, 96)
+    this.enemy = enemy(this, data.enemySheet, data.enemy, 553, 245, data.motion).setDisplaySize(96, 96).setFlipX(true)
     this.enemyMaxHealth = data.enemyMaxHealth
     const left = this.enemy.x - enemyBarWidth / 2
     const y = this.enemy.y + 55
@@ -95,7 +96,7 @@ export class Lesson extends Phaser.Scene {
 
   create(data: { motion: boolean }) {
     paintClearing(this)
-    this.hero = hero(this, 368, 245, data.motion).setScale(3)
+    this.hero = hero(this, 368, 245, data.motion).setDisplaySize(96, 96)
   }
 
   setMotion(motion: boolean) { setIdle(this.hero, motion) }

@@ -110,7 +110,7 @@ export class GameUI {
       const rules = battleRules(enemy, this.save.difficulty, this.save.attempts)
       this.battle = { enemy, rules, hp: rules.hp }
       this.phase = 'choose'
-      this.openScene('Arena', enemy.id)
+      this.openScene('Arena', enemy.appearance)
       playSound(this.game, 'battleStart', this.save.soundVolume)
       if (rules.enemyStarts) this.enemyTurn('Противник ходит первым.')
     }
@@ -129,7 +129,7 @@ export class GameUI {
     this.game.scene.start('Tavern', { area, motion: this.save.motion })
   }
 
-  private openScene(scene: 'Arena' | 'Lesson', enemy?: Enemy['id']) {
+  private openScene(scene: 'Arena' | 'Lesson', enemy?: Enemy['appearance']) {
     this.world.lock(true)
     this.game.scene.sleep('Level1')
     this.game.scene.start(scene, {
@@ -514,7 +514,8 @@ export class GameUI {
   private render(focus = false) {
     const { hp, bag, defeated } = this.save
     const { battle } = this
-    const ordinary = enemies.filter(enemy => !enemy.boss && defeated.includes(enemy.id)).length
+    const ordinary = enemies.filter(enemy => !enemy.boss)
+    const defeatedOrdinary = ordinary.filter(enemy => defeated.includes(enemy.id)).length
     const hud = this.game.scene.getScene('Hud') as Hud
     hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, addition: this.save.addition, choosingSpell: this.choosingSpell })
     const enemySummary = battle ? ` Здоровье противника ${Math.max(0, battle.hp)} из ${battle.rules.hp}.` : ''
@@ -532,7 +533,7 @@ export class GameUI {
       motion: this.save.motion, actions, menuTitle, noticeRevision: this.noticeRevision,
     })
     get('location').textContent = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : 'Таверна') : battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : this.screen === 'spellbook' ? 'Книга заклинаний' : 'Лесная роща'
-    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spells[this.practiceSkill].name : (this.screen === 'spellbook' || this.screen === 'tavern') ? '' : `Враги ${ordinary} / 3`
+    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spells[this.practiceSkill].name : (this.screen === 'spellbook' || this.screen === 'tavern') ? '' : `Враги ${defeatedOrdinary} / ${ordinary.length}`
     get('storage').textContent = this.store.available ? 'Прогресс хранится в этом браузере.' : 'Браузер не смог сохранить прогресс. Он доступен до закрытия страницы.'
     const controls = get('controls')
     if (controls.dataset.screen !== this.screen) {

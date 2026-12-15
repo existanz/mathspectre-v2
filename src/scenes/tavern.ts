@@ -42,7 +42,7 @@ export default class Tavern extends Phaser.Scene {
     this.add.image(0, 0, 'tavern-' + area).setOrigin(0)
     if (area === 'bar') this.add.image(382, 156, 'bartender').setDisplaySize(64, 64).setCrop(0, 0, 48, 37)
     this.walker = hero(this, area === 'room' ? 632 : 610, area === 'room' ? 318 : 278, motion)
-      .setScale(1.75).setDepth(2)
+      .setDisplaySize(72, 72).setOrigin(.5, .61).setDepth(2)
     for (const object of objects[area]) {
       const { id, label, x, y, width, height, foot } = object
       const hit = this.add.rectangle(x, y, width, height, 0x000000, 0)
