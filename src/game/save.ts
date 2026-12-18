@@ -52,8 +52,15 @@ export class SaveStore {
     this.persist()
   }
 
-  reset() {
-    this.state = fresh()
+  reset(includeStatisticsAndSettings = false) {
+    const next = fresh()
+    if (!includeStatisticsAndSettings) {
+      next.difficulty = this.state.difficulty
+      next.motion = this.state.motion
+      next.soundVolume = this.state.soundVolume
+      next.attempts = this.state.attempts
+    }
+    this.state = next
     this.persist()
   }
 

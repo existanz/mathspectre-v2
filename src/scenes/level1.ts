@@ -9,6 +9,7 @@ import { paintWorld, preloadArt, tileSize } from './art'
 import { prepareSprites, preloadSprites, setIdle, enemy, hero, enemies1 } from './sprites'
 
 const cameraFollowLerp = .12
+const cameraUpwardLookAhead = tileSize * 2
 const heroStepDuration = 145
 const patrolSpeed = 44
 const pursuitSpeed = 84
@@ -167,7 +168,7 @@ export default class Level1 extends Phaser.Scene {
     this.queued = undefined
     if (this.hero) {
       this.hero.setPosition(center(point.x), center(point.y))
-      this.cameras.main.centerOn(this.hero.x, this.hero.y)
+      this.cameras.main.setFollowOffset(0, 0).centerOn(this.hero.x, this.hero.y)
     }
   }
 
@@ -322,6 +323,7 @@ export default class Level1 extends Phaser.Scene {
     const dx = target.x - this.position.x
     const dy = target.y - this.position.y
     if (dx) this.hero.setFlipX(dx < 0)
+    if (dy) this.cameras.main.setFollowOffset(0, dy < 0 ? cameraUpwardLookAhead : 0)
     this.stepping = { target, elapsed: 0, duration: heroStepDuration * Math.hypot(dx, dy) }
     if (this.motion) this.hero.play('hero-walk', true)
     return true

@@ -334,9 +334,12 @@ export class GameUI {
     if (this.modal.open) {
       if (action === 'close') this.modal.close()
       if (action === 'export') this.exportStats()
-      if (action === 'restart' && this.page === 'settings' &&
-          confirm('Начать игру заново? Прогресс, учебная статистика и настройки будут сброшены.')) {
-        this.restartGame()
+      if ((action === 'restart' || action === 'reset-all') && this.page === 'settings') {
+        const resetAll = action === 'reset-all'
+        const message = resetAll
+          ? 'Начать игру заново? Прогресс, учебная статистика и настройки будут сброшены.'
+          : 'Начать игру заново? Игровой прогресс будет сброшен, учебная статистика и настройки сохранятся.'
+        if (confirm(message)) this.restartGame(resetAll)
       }
       if (action === 'reset' && confirm('Сбросить учебную статистику?')) {
         this.store.update(save => { save.attempts = [] })
@@ -683,8 +686,8 @@ export class GameUI {
       </div>`
   }
 
-  private restartGame() {
-    this.store.reset()
+  private restartGame(resetAll: boolean) {
+    this.store.reset(resetAll)
     this.lastQuestion = undefined
     this.phase = 'choose'
     this.modal.close()
@@ -703,7 +706,7 @@ export class GameUI {
       </select></label><p>Новые настройки применятся к следующим заданиям и боям.</p>
       <label class="check"><input id="motion" type="checkbox" ${this.save.motion ? 'checked' : ''}> Анимировать персонажей, заклинания и шаги на прямой</label>
       <label>Громкость звуков <input id="sound-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.soundVolume * 100)}"></label>
-      ${button('restart', 'Начать игру заново')}`}`
+      <div class="tavern-safe">${button('restart', 'Начать игру заново')}${button('reset-all', 'Сбросить всё')}</div>`}`
   }
 
   private statsContent() {
