@@ -2,12 +2,20 @@ import map from '../assets/level1.json'
 
 export type Point = { x: number; y: number }
 export const { width: mapColumns, height: mapRows } = map
-const walls = map.layers.find(layer => layer.name === 'walls')!.data
-export const spawn = { x: 1, y: mapRows - 2 }
-export const tavern = { x: 29, y: 20 }
+const collision = map.layers.find(layer => layer.name === 'collision')!.data!
+const locations = map.layers.find(layer => layer.name === 'locations')!.objects!
+
+function location(name: string): Point {
+  const marker = locations.find(object => object.name === name)
+  if (!marker) throw new Error(`Missing forest location: ${name}`)
+  return { x: Math.floor(marker.x / map.tilewidth), y: Math.floor(marker.y / map.tileheight) }
+}
+
+export const spawn = location('spawn')
+export const tavern = location('tavern')
 
 export function walkable({ x, y }: Point) {
-  return x >= 0 && x < mapColumns && y >= 0 && y < mapRows && walls[y * mapColumns + x] === 0
+  return x >= 0 && x < mapColumns && y >= 0 && y < mapRows && collision[y * mapColumns + x] === 0
 }
 
 const directions = [
@@ -65,12 +73,12 @@ export interface Enemy extends Point {
 }
 
 export const enemies: readonly Enemy[] = [
-  { id: 'moss', appearance: 'moss', name: 'Моховик', x: 9, y: 32, hp: 18, damage: 3, reward: 4 },
-  { id: 'root', appearance: 'root', name: 'Корешок', x: 19, y: 27, hp: 24, damage: 4, reward: 5 },
-  { id: 'shade', appearance: 'shade', name: 'Тихий дух', x: 36, y: 12, hp: 26, damage: 4, reward: 6 },
-  { id: 'moss-west', appearance: 'moss', name: 'Мшистый бродяга', x: 14, y: 15, hp: 20, damage: 3, reward: 4 },
-  { id: 'root-south', appearance: 'root', name: 'Сухой корень', x: 25, y: 35, hp: 22, damage: 4, reward: 5 },
-  { id: 'moss-east', appearance: 'moss', name: 'Каменный моховик', x: 45, y: 29, hp: 24, damage: 4, reward: 5 },
-  { id: 'shade-east', appearance: 'shade', name: 'Блуждающий дух', x: 50, y: 16, hp: 28, damage: 4, reward: 6 },
-  { id: 'guardian', appearance: 'guardian', name: 'Хранитель рощи', x: 53, y: 6, hp: 36, damage: 5, reward: 0, boss: true },
+  { id: 'moss', appearance: 'moss', name: 'Моховик', ...location('moss'), hp: 18, damage: 3, reward: 4 },
+  { id: 'root', appearance: 'root', name: 'Корешок', ...location('root'), hp: 24, damage: 4, reward: 5 },
+  { id: 'shade', appearance: 'shade', name: 'Тихий дух', ...location('shade'), hp: 26, damage: 4, reward: 6 },
+  { id: 'moss-west', appearance: 'moss', name: 'Мшистый бродяга', ...location('moss-west'), hp: 20, damage: 3, reward: 4 },
+  { id: 'root-south', appearance: 'root', name: 'Сухой корень', ...location('root-south'), hp: 22, damage: 4, reward: 5 },
+  { id: 'moss-east', appearance: 'moss', name: 'Каменный моховик', ...location('moss-east'), hp: 24, damage: 4, reward: 5 },
+  { id: 'shade-east', appearance: 'shade', name: 'Блуждающий дух', ...location('shade-east'), hp: 28, damage: 4, reward: 6 },
+  { id: 'guardian', appearance: 'guardian', name: 'Хранитель рощи', ...location('guardian'), hp: 36, damage: 5, reward: 0, boss: true },
 ]
