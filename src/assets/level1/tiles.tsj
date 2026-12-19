@@ -1,10 +1,10 @@
 {
   "columns": 16,
-  "image": "level1.png",
+  "image": "tiles.png",
   "imageheight": 704,
   "imagewidth": 512,
   "margin": 0,
-  "name": "forest",
+  "name": "winter",
   "spacing": 0,
   "tilecount": 352,
   "tileheight": 32,
@@ -286,7 +286,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -306,7 +306,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -326,7 +326,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -336,7 +336,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -456,7 +456,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -466,7 +466,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -486,7 +486,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -506,7 +506,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -516,7 +516,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -526,7 +526,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -626,7 +626,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -636,7 +636,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -656,7 +656,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -666,7 +666,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -676,7 +676,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -686,7 +686,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -716,7 +716,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -726,7 +726,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -736,7 +736,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -746,7 +746,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -756,7 +756,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -766,7 +766,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -776,7 +776,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -786,7 +786,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -796,7 +796,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -806,7 +806,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -816,7 +816,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -826,7 +826,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -846,7 +846,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -856,7 +856,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -866,7 +866,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -876,7 +876,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -886,7 +886,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -896,7 +896,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -906,7 +906,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -916,7 +916,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -926,7 +926,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -936,7 +936,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -946,7 +946,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -956,7 +956,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -976,7 +976,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -986,7 +986,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -996,7 +996,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1006,7 +1006,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1016,7 +1016,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1026,7 +1026,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1066,7 +1066,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1076,7 +1076,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1096,7 +1096,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1116,7 +1116,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1176,7 +1176,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1186,7 +1186,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-v-0"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1196,7 +1196,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-v-2"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1206,7 +1206,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1216,7 +1216,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1226,7 +1226,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1246,7 +1246,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1256,7 +1256,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-v-1"
+          "value": "path-mask"
         }
       ]
     },
@@ -1266,7 +1266,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-v-2"
+          "value": "path-mask"
         }
       ]
     },
@@ -1306,7 +1306,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1316,7 +1316,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1326,7 +1326,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1336,7 +1336,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-v-0"
+          "value": "path-mask"
         }
       ]
     },
@@ -1346,7 +1346,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-v-2"
+          "value": "path-mask"
         }
       ]
     },
@@ -1356,7 +1356,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1386,7 +1386,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-v-1"
+          "value": "water-mask"
         }
       ]
     },
@@ -1396,7 +1396,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-v-2"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1436,7 +1436,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1446,7 +1446,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1496,7 +1496,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1506,7 +1506,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1516,7 +1516,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1526,7 +1526,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1536,7 +1536,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1546,7 +1546,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1576,7 +1576,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1596,7 +1596,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1606,7 +1606,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1616,7 +1616,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1636,7 +1636,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1646,7 +1646,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1656,7 +1656,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1666,7 +1666,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1676,7 +1676,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1686,7 +1686,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1736,7 +1736,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1746,7 +1746,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1756,7 +1756,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1766,7 +1766,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1776,7 +1776,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1786,7 +1786,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1796,7 +1796,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1846,7 +1846,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1856,7 +1856,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -1866,7 +1866,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1876,7 +1876,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1886,7 +1886,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1896,7 +1896,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1926,7 +1926,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1946,7 +1946,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -1976,7 +1976,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -1986,7 +1986,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2006,7 +2006,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2016,7 +2016,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2036,7 +2036,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2046,7 +2046,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2056,7 +2056,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2066,7 +2066,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2086,7 +2086,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2096,7 +2096,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2106,7 +2106,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2116,7 +2116,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2166,7 +2166,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2176,7 +2176,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2186,7 +2186,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2196,7 +2196,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2206,7 +2206,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2216,7 +2216,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2226,7 +2226,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2236,7 +2236,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2246,7 +2246,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2256,7 +2256,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2266,7 +2266,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2276,7 +2276,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2286,7 +2286,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2296,7 +2296,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2316,7 +2316,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2326,7 +2326,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2336,7 +2336,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2396,7 +2396,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2406,7 +2406,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2416,7 +2416,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2426,7 +2426,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2436,7 +2436,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2446,7 +2446,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2456,7 +2456,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2466,7 +2466,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2476,7 +2476,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2516,7 +2516,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2526,7 +2526,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2536,7 +2536,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2546,7 +2546,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2576,7 +2576,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "bridge-h-0"
         }
       ]
     },
@@ -2596,7 +2596,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "bridge-h-0"
         }
       ]
     },
@@ -2636,7 +2636,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "bridge-h-1"
         }
       ]
     },
@@ -2646,7 +2646,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "bridge-h-1"
         }
       ]
     },
@@ -2696,7 +2696,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "bridge-h-2"
         }
       ]
     },
@@ -2706,7 +2706,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "bridge-h-2"
         }
       ]
     },
@@ -2736,7 +2736,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-h-0"
+          "value": "path-mask"
         }
       ]
     },
@@ -2746,7 +2746,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-h-0"
+          "value": "path-mask"
         }
       ]
     },
@@ -2766,7 +2766,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -2776,7 +2776,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-h-1"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2786,7 +2786,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-h-1"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2796,7 +2796,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2826,7 +2826,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2836,7 +2836,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-h-2"
+          "value": "path-mask"
         }
       ]
     },
@@ -2846,7 +2846,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "bridge-h-2"
+          "value": "path-mask"
         }
       ]
     },
@@ -2856,7 +2856,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2866,7 +2866,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2896,7 +2896,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2906,7 +2906,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2916,7 +2916,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -2926,7 +2926,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2936,7 +2936,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2946,7 +2946,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2956,7 +2956,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -2996,7 +2996,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -3016,7 +3016,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -3036,7 +3036,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -3046,7 +3046,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "path-mask"
         }
       ]
     },
@@ -3056,7 +3056,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -3066,7 +3066,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "water-mask"
         }
       ]
     },
@@ -3086,7 +3086,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -3096,7 +3096,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -3116,7 +3116,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "path-mask"
+          "value": "shade-mask"
         }
       ]
     },
@@ -3126,7 +3126,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "pillar"
         }
       ]
     },
@@ -3136,7 +3136,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "shade-mask"
+          "value": "wall"
         }
       ]
     },
@@ -3146,7 +3146,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "oak"
         }
       ]
     },
@@ -3156,7 +3156,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "water-mask"
+          "value": "oak"
         }
       ]
     },
@@ -3166,7 +3166,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "pillar"
+          "value": "oak"
         }
       ]
     },
@@ -3176,7 +3176,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "wall"
+          "value": "oak"
         }
       ]
     },
@@ -3186,7 +3186,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "oak-gold"
+          "value": "pine"
         }
       ]
     },
@@ -3196,7 +3196,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "oak-gold"
+          "value": "pine"
         }
       ]
     },
@@ -3206,7 +3206,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "oak-gold"
+          "value": "pine"
         }
       ]
     },
@@ -3216,7 +3216,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "oak-gold"
+          "value": "pine"
         }
       ]
     },
@@ -3226,7 +3226,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "pine"
+          "value": "oak-gold"
         }
       ]
     },
@@ -3236,7 +3236,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "pine"
+          "value": "oak-gold"
         }
       ]
     },
@@ -3246,7 +3246,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "pine"
+          "value": "oak-gold"
         }
       ]
     },
@@ -3256,7 +3256,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "pine"
+          "value": "oak-gold"
         }
       ]
     },
@@ -3266,7 +3266,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "oak"
+          "value": "fern"
         }
       ]
     },
@@ -3276,7 +3276,7 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "oak"
+          "value": "flowers"
         }
       ]
     },
@@ -3286,52 +3286,12 @@
         {
           "name": "terrain",
           "type": "string",
-          "value": "oak"
-        }
-      ]
-    },
-    {
-      "id": 328,
-      "properties": [
-        {
-          "name": "terrain",
-          "type": "string",
-          "value": "oak"
-        }
-      ]
-    },
-    {
-      "id": 329,
-      "properties": [
-        {
-          "name": "terrain",
-          "type": "string",
           "value": "rock"
         }
       ]
     },
     {
-      "id": 330,
-      "properties": [
-        {
-          "name": "terrain",
-          "type": "string",
-          "value": "flowers"
-        }
-      ]
-    },
-    {
-      "id": 331,
-      "properties": [
-        {
-          "name": "terrain",
-          "type": "string",
-          "value": "fern"
-        }
-      ]
-    },
-    {
-      "id": 332,
+      "id": 328,
       "properties": [
         {
           "name": "terrain",

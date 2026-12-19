@@ -31,11 +31,11 @@ export class Question {
 }
 
 export function numberLine({ a, b, skill }: Task) {
-  const end = skill === 'add' ? a + b : b
-  const instruction = skill === 'add'
-    ? `Начни на ${a}. Сделай ${b} шагов вправо. Считай переходы между отметками.`
+  const end = skill === 'add' ? a + b : skill === 'subtract' ? a - b : b
+  const instruction = skill !== 'compare'
+    ? `Начни на ${a}. Сделай ${b} шагов ${skill === 'add' ? 'вправо' : 'влево'}. Считай переходы между отметками.`
     : `Начни на ${a}. Найди ${b}. Какое число находится правее?`
-  const result = skill === 'add'
+  const result = skill !== 'compare'
     ? `${b === 0 ? 'Шагов нет. ' : ''}Остановка на отметке ${end}.`
     : a === b ? 'Числа стоят на одной отметке. Выбери =.'
       : `${Math.max(a, b)} правее ${Math.min(a, b)}. Выбери ${answerFor({ a, b, skill })}.`

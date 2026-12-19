@@ -1,26 +1,27 @@
 import Phaser from 'phaser'
-import map from '../assets/level1.json'
-import tiles from '../assets/level1.png'
+import { worlds } from '../game/world'
+import type { WorldId } from '../game/world'
 
-export const tileSize = map.tilewidth
+export const tileSize = 32
 export const viewWidth = 768
 export const viewHeight = 416
-const offsetX = 16
-const offsetY = 25
 
-export function preloadArt(scene: Phaser.Scene) {
-  scene.load.tilemapTiledJSON('grove-map', map)
-  scene.load.spritesheet('grove', tiles, { frameWidth: tileSize, frameHeight: tileSize })
+export function preloadArt(scene: Phaser.Scene, id: WorldId) {
+  const { map, tiles } = worlds[id]
+  const key = `${id}-terrain`
+  if (!scene.cache.tilemap.exists(`${id}-map`)) scene.load.tilemapTiledJSON(`${id}-map`, map.data)
+  if (!scene.textures.exists(key)) scene.load.spritesheet(key, tiles, { frameWidth: tileSize, frameHeight: tileSize })
 }
 
-export function paintWorld(scene: Phaser.Scene) {
-  const key = 'grove-world-art'
+export function paintWorld(scene: Phaser.Scene, id: WorldId) {
+  const key = `${id}-world-art`
+  const terrain = `${id}-terrain`
   if (!scene.textures.exists(key)) {
-    const tilemap = scene.make.tilemap({ key: 'grove-map' })
-    const tileset = tilemap.addTilesetImage('forest', 'grove')!
+    const tilemap = scene.make.tilemap({ key: `${id}-map` })
+    const tileset = tilemap.addTilesetImage(worlds[id].map.data.tilesets[0].name, terrain)!
     const texture = scene.textures.createCanvas(key, tilemap.widthInPixels, tilemap.heightInPixels)!
     const context = texture.getContext()
-    const source = scene.textures.get('grove').getSourceImage() as HTMLImageElement | HTMLCanvasElement
+    const source = scene.textures.get(terrain).getSourceImage() as HTMLImageElement | HTMLCanvasElement
     context.imageSmoothingEnabled = false
 
     // Composite static terrain at whole-pixel coordinates. Fractional camera
@@ -61,12 +62,13 @@ export function paintWorld(scene: Phaser.Scene) {
   scene.add.image(0, 0, key).setOrigin(0)
 }
 
-export function paintGround(scene: Phaser.Scene) {
+export function paintGround(scene: Phaser.Scene, id: WorldId) {
+  const { map: { data: map }, groundOrigin } = worlds[id]
   const ground = map.layers[0].data!
   for (let y = 0; y < 13; y++) {
     for (let x = 0; x < 24; x++) {
-      const tile = ground[(y + offsetY) * map.width + x + offsetX]
-      scene.add.image(x * tileSize, y * tileSize, 'grove', (tile & 0x1fffffff) - 1).setOrigin(0)
+      const tile = ground[(y + groundOrigin.y) * map.width + x + groundOrigin.x]
+      scene.add.image(x * tileSize, y * tileSize, `${id}-terrain`, (tile & 0x1fffffff) - 1).setOrigin(0)
     }
   }
 }

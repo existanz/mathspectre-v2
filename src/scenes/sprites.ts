@@ -1,10 +1,11 @@
 import type Phaser from 'phaser'
 import type { EnemyAppearance } from '../game/world'
-import heroUrl from '../assets/charasters/hero-v2.png'
-import enemies1Url from '../assets/charasters/enemies1-v2.png'
-import spellsUrl from '../assets/spells.png'
+import heroUrl from '../assets/common/characters/hero.png'
+import enemies1Url from '../assets/level1/characters/enemies.png'
+import enemies2Url from '../assets/level2/characters/enemies.png'
+import spellsUrl from '../assets/common/spells.png'
 
-export type Effect = 'compare' | 'add' | 'enemy' | 'shield' | 'impact'
+export type Effect = 'compare' | 'add' | 'subtract' | 'enemy' | 'shield' | 'impact'
 
 export interface EnemySheet<T extends string> {
   key: string
@@ -18,6 +19,18 @@ export const enemies1: EnemySheet<EnemyAppearance> = {
   url: enemies1Url,
   frameSize: 64,
   rows: [
+    { id: 'snowling', idleFrameRate: 3 },
+    { id: 'frost-imp', idleFrameRate: 3 },
+    { id: 'ice-spirit', idleFrameRate: 5 },
+    { id: 'ice-guardian', idleFrameRate: 3 },
+  ],
+}
+
+export const enemies2: EnemySheet<EnemyAppearance> = {
+  key: 'enemies2',
+  url: enemies2Url,
+  frameSize: 64,
+  rows: [
     { id: 'moss', idleFrameRate: 3 },
     { id: 'root', idleFrameRate: 3 },
     { id: 'shade', idleFrameRate: 5 },
@@ -25,7 +38,14 @@ export const enemies1: EnemySheet<EnemyAppearance> = {
   ],
 }
 
-const effects: Effect[] = ['compare', 'add', 'enemy', 'shield', 'impact']
+const effectRows: Record<Effect, number> = {
+  compare: 0,
+  add: 1,
+  subtract: 2,
+  enemy: 2,
+  shield: 3,
+  impact: 4,
+}
 const framesPerRow = 8
 
 export function preloadSprites<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>) {
@@ -53,10 +73,10 @@ export function prepareSprites<T extends string>(scene: Phaser.Scene, sheet: Ene
   register('hero-idle', 'hero', 0, [0, 0, 1, 0], 3, -1)
   register('hero-cast', 'hero', 0, [0, 6, 7, 7, 0], 16)
   register('hero-walk', 'hero', 0, [2, 3, 4, 5], 13, -1)
-  effects.forEach((kind, row) => {
+  for (const [kind, row] of Object.entries(effectRows)) {
     const burst = kind === 'impact' || kind === 'shield'
     register(kind + '-effect', 'spells', row, [0, 1, 2, 3, 4, 5, 6, 7], burst ? 20 : 15, burst ? 0 : -1)
-  })
+  }
 }
 
 export function enemy<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>, kind: NoInfer<T>, x: number, y: number, motion: boolean) {
@@ -79,7 +99,7 @@ export function setIdle(sprite: Phaser.GameObjects.Sprite, motion: boolean) {
 }
 
 function effectFrame(kind: Effect) {
-  return effects.indexOf(kind) * framesPerRow
+  return effectRows[kind] * framesPerRow
 }
 
 export function spellIcon(scene: Phaser.Scene, kind: Effect, x: number, y: number) {

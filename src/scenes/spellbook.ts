@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import bookUrl from '../assets/spellbook.png'
+import bookUrl from '../assets/common/spellbook.png'
 import { spells } from '../game/math'
 import type { Skill } from '../game/math'
 import { viewWidth, viewHeight } from './art'
@@ -21,7 +21,7 @@ export default class Spellbook extends Phaser.Scene {
       .setDisplaySize(viewWidth, viewHeight)
     this.ink(211, 105, 'Книга заклинаний', 26).setOrigin(.5)
     this.add.rectangle(211, 128, 232, 2, 0x8e5732, .55)
-    this.link(551, 342, 212, 'Вернуться в рощу', () => this.game.events.emit('canvas-action', 'leave'))
+    this.link(551, 342, 212, 'Вернуться в игру', () => this.game.events.emit('canvas-action', 'leave'))
 
     const entries = this.add.group()
     let spread = 0

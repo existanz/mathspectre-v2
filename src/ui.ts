@@ -4,10 +4,10 @@ import { battleRules } from './game/battle'
 import { spells, spellDamage, taskFor } from './game/math'
 import type { Attempt, Difficulty, Skill } from './game/math'
 import { compareKeys, helpControl, numberKeys, numberLine, Question } from './game/question'
-import { lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/save'
-import { enemies, spawn, tavern } from './game/world'
-import type { Enemy } from './game/world'
-import type Level1 from './scenes/level1'
+import { completed, enterBiome, levelProgress, lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/save'
+import { biomes, isPlayable, neighborBiome, worlds } from './game/world'
+import type { Enemy, Point, WorldId } from './game/world'
+import type World from './scenes/world'
 import { inventoryFrame } from './scenes/actions'
 import type Actions from './scenes/actions'
 import { viewWidth, viewHeight } from './scenes/art'
@@ -19,7 +19,7 @@ import type Hud from './scenes/hud'
 import type Quiz from './scenes/quiz'
 import type { Arena, Lesson } from './scenes/arena'
 
-type Screen = 'world' | 'battle' | 'tavern' | 'practice' | 'spellbook'
+type Screen = 'world' | 'battle' | 'tavern' | 'practice' | 'spellbook' | 'worldmap'
 type Phase = 'choose' | 'attack' | 'guard'
 interface Battle {
   enemy: Enemy
@@ -35,7 +35,7 @@ const keys: Record<string, string> = { ArrowUp: 'up', ArrowLeft: 'left', ArrowDo
 
 export class GameUI {
   private game: Phaser.Game
-  private store = new SaveStore()
+  private store: SaveStore
   private screen: Screen = 'world'
   private tavernArea: TavernArea = 'bar'
   private restedAtHearth = false
@@ -53,20 +53,19 @@ export class GameUI {
   private modal = document.createElement('dialog')
   private page: 'settings' | 'stats' = 'settings'
 
-  constructor(game: Phaser.Game) {
+  constructor(game: Phaser.Game, store: SaveStore) {
     this.game = game
+    this.store = store
     game.scene.start('Hud')
     game.scene.start('Quiz')
     game.scene.start('Actions')
     game.events.on('canvas-action', (action: string) => this.run(action))
     game.events.on('quiz-action', (action: string) => this.run(action))
     game.events.on('spell-selected', (skill: Skill) => this.run(skill))
-    this.world.setMotion(this.save.motion)
-    this.world.sync(this.save.defeated)
-    if (this.save.checkpoint) this.world.relocate(this.bedside)
     this.modal.setAttribute('aria-labelledby', 'dialog-title')
     get('app').append(this.modal)
     get('menu').innerHTML = button('stats', 'Статистика') + button('settings', 'Настройки')
+    game.events.on('world-landmark', (action: string) => this.useLandmark(action))
     game.events.on('encounter', (enemy?: Enemy, ambush?: boolean) => this.encounter(enemy, ambush))
     this.modal.addEventListener('close', () => this.world.lock(this.screen !== 'world'))
     this.modal.addEventListener('change', event => this.changeSetting(event))
@@ -104,8 +103,7 @@ export class GameUI {
   }
 
   private get knownSpells(): Skill[] {
-    const unlocked: Record<Skill, boolean> = { compare: true, add: this.save.addition }
-    return (Object.keys(spells) as Skill[]).filter(skill => unlocked[skill])
+    return (Object.keys(spells) as Skill[]).filter(skill => this.save.learned.includes(skill))
   }
 
   private get canToggleBook() {
@@ -114,8 +112,73 @@ export class GameUI {
 
   private get tavernScene() { return this.game.scene.getScene('Tavern') as Tavern }
   private get save() { return this.store.state }
-  private get world() { return this.game.scene.getScene('Level1') as Level1 }
-  private get bedside() { return { x: tavern.x, y: tavern.y + 1 } }
+  private get world() { return this.game.scene.getScene('World') as World }
+  private get config() { return worlds[this.save.biome] }
+  private get progress() { return levelProgress(this.save) }
+  private get tavern() { return this.config.map.location('tavern') }
+  private get bedside() { return { x: this.tavern.x, y: this.tavern.y + 1 } }
+
+  private useLandmark(action: string) {
+    if (this.screen !== 'world' || this.modal.open || !this.world.ready) return
+    this.clearMovement()
+    if (action === 'worldmap') {
+      this.world.lock(true)
+      this.game.scene.sleep('World')
+      this.screen = 'worldmap'
+      this.notice = ''
+      this.game.scene.start('WorldMap', { current: this.save.biome, visited: this.save.visited })
+    } else if (action.startsWith('passage:')) {
+      const target = action.slice(8)
+      const next = neighborBiome(this.save.biome, 1)
+      if (target === next?.id && !completed(this.save)) {
+        this.notice = 'Сначала победи хранителя этого биома.'
+      } else if (!isPlayable(target)) {
+        this.notice = 'Путь в этот биом пока закрыт. Локация ещё готовится.'
+      } else if (target === next?.id || target === neighborBiome(this.save.biome, -1)?.id) {
+        const map = worlds[target].map
+        const arrival = target === next?.id ? map.location('spawn') : map.location('exit-next')
+        this.travel(target, arrival)
+      }
+      this.noticeRevision++
+    }
+    this.render(true)
+  }
+
+  private travelFromMap(target: string) {
+    if (this.screen !== 'worldmap') return
+    if (!isPlayable(target)) this.notice = 'Этот биом пока недоступен. Локация ещё готовится.'
+    else if (!this.save.visited.includes(target)) this.notice = 'Сначала открой этот биом и доберись до него пешком.'
+    else if (target === this.save.biome) this.returnWorld()
+    else {
+      const tavern = worlds[target].map.location('tavern')
+      this.travel(target, { x: tavern.x, y: tavern.y + 1 })
+    }
+    this.noticeRevision++
+  }
+
+  private travel(target: WorldId, position: Point) {
+    this.store.update(save => enterBiome(save, target))
+    this.startWorld(position, `Ты прибыл в локацию «${worlds[target].name}».`)
+  }
+
+  private startWorld(position: Point, notice: string) {
+    const scene = this.overlayScene
+    if (scene) this.game.scene.stop(scene)
+    this.world.lock(true)
+    this.game.scene.stop('World')
+    this.screen = 'world'
+    this.tavernMenu = undefined
+    this.question = undefined
+    this.battle = undefined
+    this.notice = notice
+    this.game.scene.start('World', {
+      biome: this.save.biome, position, defeated: this.progress.defeated, motion: this.save.motion,
+    })
+  }
+
+  private get overlayScene() {
+    return { world: '', battle: 'Arena', practice: 'Lesson', spellbook: 'Spellbook', tavern: 'Tavern', worldmap: 'WorldMap' }[this.screen]
+  }
 
   private encounter(enemy?: Enemy, ambush = false) {
     if (this.screen !== 'world' || this.modal.open) return
@@ -140,36 +203,36 @@ export class GameUI {
     else {
       this.restedAtHearth = false
       this.world.lock(true)
-      this.game.scene.sleep('Level1')
+      this.game.scene.sleep('World')
     }
     this.screen = 'tavern'
     this.tavernArea = area
     this.tavernMenu = undefined
-    this.game.scene.start('Tavern', { area, motion: this.save.motion })
+    this.game.scene.start('Tavern', { area, motion: this.save.motion, biome: this.save.biome })
   }
 
   private openScene(scene: 'Arena' | 'Lesson', enemy?: Enemy['appearance']) {
     this.world.lock(true)
-    this.game.scene.sleep('Level1')
+    this.game.scene.sleep('World')
     this.game.scene.start(scene, {
-      enemy, enemySheet: this.world.enemySheet,
+      enemy, enemySheet: this.world.enemySheet, biome: this.save.biome,
       enemyMaxHealth: this.battle?.rules.hp, motion: this.save.motion,
     })
   }
 
   private returnWorld(notice = '', respawn = false) {
     if (this.screen === 'battle') this.world.allowRetreat()
-    const scene = { world: '', battle: 'Arena', practice: 'Lesson', spellbook: 'Spellbook', tavern: 'Tavern' }[this.screen]
+    const scene = this.overlayScene
     if (scene) {
       this.game.scene.stop(scene)
-      this.game.scene.wake('Level1')
+      this.game.scene.wake('World')
     }
     this.screen = 'world'
     this.tavernMenu = undefined
     this.question = undefined
     this.battle = undefined
-    if (respawn) this.world.relocate(this.save.checkpoint ? this.bedside : spawn)
-    this.world.sync(this.save.defeated)
+    if (respawn) this.world.relocate(this.progress.checkpoint ? this.bedside : this.config.map.location('spawn'))
+    this.world.sync(this.progress.defeated)
     this.world.lock(this.modal.open)
     this.notice = notice
   }
@@ -177,7 +240,7 @@ export class GameUI {
   private openSpellbook() {
     this.clearMovement()
     this.world.lock(true)
-    if (this.screen === 'world') this.game.scene.sleep('Level1')
+    if (this.screen === 'world') this.game.scene.sleep('World')
     if (this.screen === 'practice') this.game.scene.stop('Lesson')
     this.screen = 'spellbook'
     this.question = undefined
@@ -189,7 +252,7 @@ export class GameUI {
     this.game.scene.stop('Spellbook')
     this.screen = 'practice'
     this.practiceSkill = skill
-    this.game.scene.start('Lesson', { motion: this.save.motion })
+    this.game.scene.start('Lesson', { motion: this.save.motion, biome: this.save.biome })
     this.notice = ''
     this.startQuestion(skill, 'attack')
   }
@@ -222,8 +285,8 @@ export class GameUI {
     this.animateCast('enemy', 'hit', () => this.takeHit(), battle.rules.damage)
   }
 
-  private animateCast(kind: 'compare' | 'add' | 'enemy', outcome: 'hit' | 'miss' | 'blocked', done: () => void, damage = 0, exiting = false) {
-    const sound = outcome === 'blocked' ? 'shield' : outcome === 'miss' ? 'miss' : kind === 'add' ? 'addition' : kind
+  private animateCast(kind: Skill | 'enemy', outcome: 'hit' | 'miss' | 'blocked', done: () => void, damage = 0, exiting = false) {
+    const sound = outcome === 'blocked' ? 'shield' : outcome === 'miss' ? 'miss' : kind === 'add' || kind === 'subtract' ? 'addition' : kind
     playSound(this.game, sound, this.save.soundVolume)
     if (!this.game.scene.isActive('Arena')) {
       done()
@@ -262,9 +325,9 @@ export class GameUI {
       else save.hp = hp
     })
     if (hp <= 0) {
-      const place = this.save.checkpoint ? 'в таверне' : 'у входа в рощу'
+      const place = this.progress.checkpoint ? 'в таверне' : 'у входа в локацию'
       this.returnWorld(`Ты приходишь в себя ${place}. Здоровье восстановилось. ${battle.enemy.name} забрал монеты и зелья из сумки. Победи его, чтобы вернуть их.`, true)
-      if (this.save.checkpoint) this.enterTavern('room')
+      if (this.progress.checkpoint) this.enterTavern('room')
       return
     }
     if (fleeing) this.returnWorld('Герой отступил.')
@@ -289,7 +352,7 @@ export class GameUI {
       this.store.update(save => save.attempts.push(attempt))
       this.notice = attempt.solved ? 'Верно! Заклинание сработало.' : 'Разберём другой пример. Снова можно открыть подсказку.'
       this.phase = 'choose'
-      if (attempt.solved) playSound(this.game, attempt.skill === 'add' ? 'addition' : 'compare', this.save.soundVolume)
+      if (attempt.solved) playSound(this.game, attempt.skill === 'compare' ? 'compare' : 'addition', this.save.soundVolume)
       if (attempt.solved && this.save.motion) {
         const lesson = this.game.scene.getScene('Lesson') as Lesson
         lesson.demonstrate(attempt.skill)
@@ -312,7 +375,7 @@ export class GameUI {
       })
       this.animateCast(attempt.skill, attempt.solved ? 'hit' : 'miss', () => {
         if (battle.hp <= 0) {
-          const reward = battle.enemy.boss ? 'Открыт «Луч суммы». Его можно опробовать в книге заклинаний. Здоровье восстановилось.' :
+          const reward = battle.enemy.boss ? `Открыто заклинание «${spells[this.config.unlock].name}». Здоровье восстановилось. ${isPlayable(neighborBiome(this.save.biome, 1)?.id ?? '') ? 'Проход в следующий биом открыт.' : 'Заклинание доступно в книге.'}` :
             `${battle.enemy.name} побеждён. Получено монет: ${battle.enemy.reward}.`
           this.returnWorld(reward)
         } else this.prepareEnemyTurn(damage ? '' : 'Заклинание рассеялось.')
@@ -322,7 +385,7 @@ export class GameUI {
   }
 
   private run(action: string) {
-    if (this.animating) return
+    if (this.animating || (this.screen === 'world' && !this.world.ready)) return
     if (action === 'settings' || action === 'stats') {
       this.page = action
       this.clearMovement()
@@ -361,12 +424,13 @@ export class GameUI {
       return
     }
     if (action === 'help' && this.question) this.question.reveal()
-    if (action === 'compare' || action === 'add') {
-      const available = this.choosingSpell && (action === 'compare' || this.save.addition)
-      if (!available) return
+    const selected = this.knownSpells.find(skill => skill === action)
+    if (selected) {
+      if (!this.choosingSpell) return
       this.notice = ''
-      this.startQuestion(action, 'attack')
+      this.startQuestion(selected, 'attack')
     }
+    if (action.startsWith('travel:')) this.travelFromMap(action.slice(7))
     if (action === 'spellbook') {
       if (this.screen === 'tavern') {
         this.noticeRevision++
@@ -435,7 +499,7 @@ export class GameUI {
         this.tavernMenu = object
         break
       case 'upstairs':
-        if (this.save.roomRented) this.enterTavern('room')
+        if (this.progress.roomRented) this.enterTavern('room')
         else this.notice = 'Сними комнату у бармена.'
         break
       case 'downstairs':
@@ -443,14 +507,15 @@ export class GameUI {
         break
       case 'door':
         this.returnWorld()
-        this.world.relocate(tavern)
+        this.world.relocate(this.tavern)
         break
       case 'hearth':
         this.restAtHearth()
         break
       case 'bed':
         this.store.update(save => {
-          save.checkpoint = [...save.defeated]
+          const level = levelProgress(save)
+          level.checkpoint = [...level.defeated]
           save.hp = maxHealth
         })
         this.notice = 'Ты отдохнул. Здоровье восстановлено, игра сохранена.'
@@ -484,8 +549,8 @@ export class GameUI {
         this.noticeRevision++
         this.notice = 'Зелье в сумке.'
       }
-      if (action === 'rent' && !this.save.roomRented && bag.coins >= roomCost) {
-        this.store.update(save => { save.bag.coins -= roomCost; save.roomRented = true })
+      if (action === 'rent' && !this.progress.roomRented && bag.coins >= roomCost) {
+        this.store.update(save => { save.bag.coins -= roomCost; levelProgress(save).roomRented = true })
         this.notice = 'Ключ от комнаты у тебя. Поднимись по лестнице.'
       }
     }
@@ -505,7 +570,7 @@ export class GameUI {
   }
 
   private editNumber(action: string) {
-    if (this.question?.task.skill !== 'add') return
+    if (!this.question || this.question.task.skill === 'compare') return
     if (action === 'submit') { this.submit(this.question.value); return }
     this.question.value = action === 'erase' ? this.question.value.slice(0, -1) :
       (this.question.value + action.slice(6)).slice(0, 2)
@@ -546,10 +611,9 @@ export class GameUI {
       }
       return
     }
-    else if (this.choosingSpell && event.key === '1') action = 'compare'
-    else if (this.choosingSpell && event.key === '2' && this.save.addition) action = 'add'
+    else if (this.choosingSpell && /^[1-9]$/.test(event.key)) action = this.knownSpells[Number(event.key) - 1]
     else if (this.question?.task.skill === 'compare' && ['<', '=', '>'].includes(event.key)) action = 'answer:' + event.key
-    else if (this.question?.task.skill === 'add') {
+    else if (this.question && this.question.task.skill !== 'compare') {
       if (/^[0-9]$/.test(event.key)) action = 'digit:' + event.key
       if (event.key === 'Backspace') action = 'erase'
       if (event.key === 'Enter' && this.question.value &&
@@ -560,14 +624,15 @@ export class GameUI {
   }
 
   private render(focus = false) {
-    const { hp, bag, defeated } = this.save
+    const { hp, bag } = this.save
+    const { defeated } = this.progress
     const { battle } = this
-    const ordinary = enemies.filter(enemy => !enemy.boss)
+    const ordinary = this.config.enemies.filter(enemy => !enemy.boss)
     const defeatedOrdinary = ordinary.filter(enemy => defeated.includes(enemy.id)).length
     const hud = this.game.scene.getScene('Hud') as Hud
-    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, addition: this.save.addition, choosingSpell: this.choosingSpell })
+    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, known: this.knownSpells, choosingSpell: this.choosingSpell })
     const enemySummary = battle ? ` Здоровье противника ${Math.max(0, battle.hp)} из ${battle.rules.hp}.` : ''
-    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${this.save.addition ? 2 : 1} из 2.` + enemySummary
+    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${this.knownSpells.length}.` + enemySummary
     if (get('hud').textContent !== summary) get('hud').textContent = summary
     this.quiz.show(this.question, this.phase === 'guard', this.save.motion)
     const actions = this.canvasActions()
@@ -578,8 +643,8 @@ export class GameUI {
       notice: this.animating && !this.enemyPreparing ? '' : this.notice,
       motion: this.save.motion, actions, inventory, noticeRevision: this.noticeRevision,
     })
-    get('location').textContent = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : 'Таверна') : battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : this.screen === 'spellbook' ? 'Книга заклинаний' : 'Лесная роща'
-    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spells[this.practiceSkill].name : (this.screen === 'spellbook' || this.screen === 'tavern') ? '' : `Враги ${defeatedOrdinary} / ${ordinary.length}`
+    get('location').textContent = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : this.config.tavern.name) : battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.config.name
+    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spells[this.practiceSkill].name : (this.screen === 'spellbook' || this.screen === 'tavern' || this.screen === 'worldmap') ? '' : `Враги ${defeatedOrdinary} / ${ordinary.length}`
     get('storage').textContent = this.store.available ? 'Прогресс хранится в этом браузере.' : 'Браузер не смог сохранить прогресс. Он доступен до закрытия страницы.'
     const controls = get('controls')
     if (controls.dataset.screen !== this.screen) {
@@ -601,12 +666,13 @@ export class GameUI {
       const book = { id: 'spellbook', label: 'К заклинаниям' }
       return this.question ? [book] : [{ id: 'repeat-practice', label: 'Следующий пример' }, book]
     }
-    return this.screen === 'spellbook' ? [{ id: 'leave', label: 'Вернуться в рощу' }] : []
+    return this.screen === 'spellbook' || this.screen === 'worldmap' ? [{ id: 'leave', label: 'Вернуться в игру' }] : []
   }
 
   private tavernInventory(): TavernInventory | undefined {
     if (this.screen !== 'tavern' || !this.tavernMenu) return
-    const { bag, safe, roomRented } = this.save
+    const { bag, safe } = this.save
+    const { roomRented } = this.progress
     if (this.tavernMenu === 'safe') {
       return {
         player: {
@@ -647,8 +713,8 @@ export class GameUI {
   }
 
   private panelContent(actions: CanvasAction[], inventory?: TavernInventory) {
-    const title = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : 'Таверна') : this.battle?.enemy.name ??
-      (this.screen === 'practice' ? spells[this.practiceSkill].name : this.screen === 'spellbook' ? 'Книга заклинаний' : 'Лесная роща')
+    const title = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : this.config.tavern.name) : this.battle?.enemy.name ??
+      (this.screen === 'practice' ? spells[this.practiceSkill].name : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.config.name)
     const note = this.notice ? `<p role="status">${this.notice}</p>` : ''
     return `<h2 tabindex="-1">${title}</h2>${note}
       ${this.screen === 'tavern' ? tavernObjects(this.tavernArea).map(object =>
@@ -658,12 +724,12 @@ export class GameUI {
             button(action!.id, action!.label, action!.disabled)).join('')}
         </div>`).join('') + button('close-inventory', 'Закрыть инвентарь') : ''}
       ${this.choosingSpell ? `<div class="keyboard-spells" aria-label="Заклинания">
-        ${button('compare', spells.compare.name + ' · сравнение')}
-        ${this.save.addition ? button('add', spells.add.name + ' · сложение') : ''}
+        ${this.knownSpells.map(skill => button(skill, spells[skill].name + ' · ' + spells[skill].skill)).join('')}
       </div>` : ''}
       ${this.question ? this.questionContent() : ''}
       ${this.screen === 'spellbook' ? this.knownSpells.map(skill =>
         button('practice:' + skill, spells[skill].name)).join('') : ''}
+      ${this.screen === 'worldmap' ? biomes.map(biome => button('travel:' + biome.id, biome.name)).join('') : ''}
       ${this.screen === 'world' || this.screen === 'tavern' ? button('spellbook', 'Книга заклинаний') : ''}
       ${actions.map(action => button(action.id, action.label, action.disabled)).join('')}
       ${this.canDrinkHere ? button('heal', 'Выпить зелье') : ''}`
@@ -677,7 +743,7 @@ export class GameUI {
     const helper = helpControl(help)
     const escape = (text: string) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;')
     return `<div class="keyboard-quiz" aria-label="Задание">
-      <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} + ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
+      <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} ${task.skill === 'add' ? '+' : '−'} ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
       ${(compare ? compareKeys : numberKeys).map(key =>
         button(escape(key.action), escape('accessible' in key && typeof key.accessible === 'string' ? key.accessible : key.label), key.action === 'submit' && !value)
       ).join('')}
@@ -691,8 +757,8 @@ export class GameUI {
     this.lastQuestion = undefined
     this.phase = 'choose'
     this.modal.close()
-    this.world.setMotion(this.save.motion)
-    this.returnWorld('Началась новая игра.', true)
+    this.clearMovement()
+    this.startWorld(this.config.map.location('spawn'), 'Началась новая игра.')
     this.render(true)
   }
 

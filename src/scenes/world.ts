@@ -1,12 +1,11 @@
 import Phaser from 'phaser'
-import tavernExteriorUrl from '../assets/tavern/exterior.png'
 import { showHealthChange } from './floating-number'
-import { canStep, enemies, mapColumns, mapRows, routeTo, spawn, tavern, walkable } from '../game/world'
-import type { Enemy, Point } from '../game/world'
+import { neighborBiome, worlds } from '../game/world'
+import type { Enemy, Point, WorldId } from '../game/world'
 import { hudHeight } from './hud'
 import { preloadSounds } from './audio'
 import { paintWorld, preloadArt, tileSize } from './art'
-import { prepareSprites, preloadSprites, setIdle, enemy, hero, enemies1 } from './sprites'
+import { prepareSprites, preloadSprites, setIdle, enemy, hero } from './sprites'
 
 const cameraFollowLerp = .12
 const cameraUpwardLookAhead = tileSize * 2
@@ -32,10 +31,31 @@ interface Patrol {
   wait: number
 }
 
-export default class Level1 extends Phaser.Scene {
-  readonly enemySheet = enemies1
+export interface WorldStart {
+  biome: WorldId
+  position: Point
+  defeated: string[]
+  motion: boolean
+}
+
+interface Landmark {
+  action: string
+  point: Point
+  label: Phaser.GameObjects.Text
+}
+
+export default class World extends Phaser.Scene {
+  private initial: WorldStart
+  private biome: WorldId
+  private get config() { return worlds[this.biome] }
+  get enemySheet() { return this.config.enemySheet }
+  private get map() { return this.config.map }
+  private get tavern() { return this.map.location('tavern') }
+  private get blockedLandmarks() { return [this.tavern, ...this.landmarks.map(landmark => landmark.point)] }
+  private landmarks: Landmark[] = []
+  ready = false
   private hero!: Phaser.GameObjects.Sprite
-  private position: Point = { ...spawn }
+  private position: Point = { x: 0, y: 0 }
   private path: Point[] = []
   private patrols: Patrol[] = []
   private graceRemaining = 0
@@ -47,10 +67,31 @@ export default class Level1 extends Phaser.Scene {
   private queued?: Point
   private stepping?: { target: Point; elapsed: number; duration: number }
 
-  constructor() { super('Level1') }
+  constructor(initial: WorldStart) {
+    super('World')
+    this.initial = initial
+    this.biome = initial.biome
+  }
+
+  init(data?: WorldStart) {
+    const { biome, position, defeated, motion } = data?.biome ? data : this.initial
+    this.biome = biome
+    this.position = { ...position }
+    this.defeated = [...defeated]
+    this.motion = motion
+    this.ready = false
+    this.blocked = false
+    this.stepping = undefined
+    this.queued = undefined
+    this.direction = { x: 0, y: 0 }
+    this.landmarks = []
+    this.patrols = []
+  }
+
   preload() {
-    preloadArt(this)
-    if (!this.textures.exists('tavern-exterior')) this.load.image('tavern-exterior', tavernExteriorUrl)
+    preloadArt(this, this.biome)
+    const exterior = `${this.biome}-tavern-exterior`
+    if (!this.textures.exists(exterior)) this.load.image(exterior, this.config.tavern.exterior)
     preloadSprites(this, this.enemySheet)
     preloadSounds(this)
   }
@@ -60,21 +101,27 @@ export default class Level1 extends Phaser.Scene {
     this.graceRemaining = 0
     this.path = []
     prepareSprites(this, this.enemySheet)
-    paintWorld(this)
-    const width = mapColumns * tileSize
-    const height = mapRows * tileSize
-    this.add.rectangle(width / 2, height / 2, width, height, 0x18202d, .16)
-    const tavernExterior = this.add.image(center(tavern.x), center(tavern.y) + 15, 'tavern-exterior')
-      .setOrigin(.5, 1)
-    this.tavernLabel = this.label('Таверна', tavern, '#ffe4a8', tavernExterior.displayHeight - 5)
-    this.patrols = enemies.map((nmy, i) => {
+    paintWorld(this, this.biome)
+    const width = this.map.columns * tileSize
+    const height = this.map.rows * tileSize
+    const tavern = this.tavern
+    this.add.rectangle(width / 2, height / 2, width, height, 0x18202d, this.biome === 'winter' ? .06 : .16)
+    const tavernExterior = this.add.image(center(tavern.x), center(tavern.y) + 15, `${this.biome}-tavern-exterior`)
+      .setOrigin(.5, 1).setDisplaySize(160, 120)
+    this.tavernLabel = this.label(this.config.tavern.name, tavern, '#ffe4a8', tavernExterior.displayHeight - 5)
+    this.addLandmark('worldmap', 'Карта мира', 'signpost', '#ffdda2')
+    for (const direction of [-1, 1] as const) {
+      const destination = neighborBiome(this.biome, direction)
+      if (destination) this.addLandmark(`passage:${destination.id}`, `В ${destination.name.toLowerCase() === 'лес' ? 'лес' : destination.id === 'winter' ? 'зимнюю долину' : destination.name.toLowerCase()}`, direction === 1 ? 'exit-next' : 'exit-prev', '#c4e3ff')
+    }
+    this.patrols = this.config.enemies.map((nmy, i) => {
       const corners = [
         { x: nmy.x + 2, y: nmy.y }, { x: nmy.x + 2, y: nmy.y + 2 },
         { x: nmy.x, y: nmy.y + 2 }, nmy,
       ]
       const route: Point[] = [nmy]
-      for (const corner of corners) {
-        const segment = routeTo(route[route.length - 1], corner, [tavern])
+      for (const corner of nmy.boss ? [] : corners) {
+        const segment = this.map.routeTo(route[route.length - 1], corner, this.blockedLandmarks)
         route.push(...segment)
       }
       const sprite = enemy(this, this.enemySheet, nmy.appearance, center(nmy.x), center(nmy.y), this.motion)
@@ -100,18 +147,33 @@ export default class Level1 extends Phaser.Scene {
     camera.startFollow(this.hero, true, lerp, lerp)
     camera.setDeadzone(tileSize * 8, tileSize * 4)
     this.sync(this.defeated)
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    const onPointer = (pointer: Phaser.Input.Pointer) => {
       if (this.blocked) return
       const { x, y } = camera.getWorldPoint(pointer.x, pointer.y)
       const active = this.patrols.filter(({ sprite }) => sprite.visible)
       const patrol = active.find(({ label }) => label.getBounds().contains(x, y))
       const enemy = patrol && cellAt(patrol.sprite.x, patrol.sprite.y)
       const clickedTavern = this.tavernLabel.getBounds().contains(x, y) || tavernExterior.getBounds().contains(x, y)
-      const destination = enemy ?? (clickedTavern ? tavern :
+      const landmark = this.landmarks.find(({ label }) => label.getBounds().contains(x, y))
+      const destination = enemy ?? landmark?.point ?? (clickedTavern ? tavern :
         { x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) })
       this.queued = undefined
-      this.path = routeTo(this.stepping?.target ?? this.position, destination, [tavern, ...active.map(({ sprite }) => cellAt(sprite.x, sprite.y))])
+      this.path = this.map.routeTo(this.stepping?.target ?? this.position, destination, [...this.blockedLandmarks, ...active.map(({ sprite }) => cellAt(sprite.x, sprite.y))])
+    }
+    this.input.on('pointerdown', onPointer)
+    this.events.once('shutdown', () => {
+      this.ready = false
+      this.input.off('pointerdown', onPointer)
     })
+    this.ready = true
+  }
+
+  private addLandmark(action: string, name: string, marker: string, color: string) {
+    const point = this.map.location(marker)
+    const x = center(point.x), y = center(point.y)
+    this.add.rectangle(x, y - 5, 5, 28, 0x59402a).setStrokeStyle(1, 0x2d261d)
+    this.add.rectangle(x, y - 15, 28, 14, 0x95764c).setStrokeStyle(2, 0x4c3724)
+    this.landmarks.push({ action, point, label: this.label(name, point, color, 32) })
   }
 
   private label(name: string, point: Point, color: string, offset: number) {
@@ -215,7 +277,7 @@ export default class Level1 extends Phaser.Scene {
 
       if (patrol.pursuing) {
         const cell = cellAt(sprite.x, sprite.y)
-        patrol.returnPath = [cell, ...routeTo(cell, route[patrol.leg], [tavern])]
+        patrol.returnPath = [cell, ...this.map.routeTo(cell, route[patrol.leg], this.blockedLandmarks)]
         patrol.pursuing = false
       }
       const step = patrolSpeed * delta / 1000
@@ -253,17 +315,17 @@ export default class Level1 extends Phaser.Scene {
   private canSeeHero(x: number, y: number, distance: number) {
     const samples = Math.ceil(distance / (tileSize / 4))
     let previous = cellAt(x, y)
-    if (!walkable(previous)) return false
+    if (!this.map.walkable(previous)) return false
     for (let i = 1; i <= samples; i++) {
       const next = cellAt(Phaser.Math.Linear(x, this.hero.x, i / samples), Phaser.Math.Linear(y, this.hero.y, i / samples))
-      if (!canStep(previous, next)) return false
+      if (!this.map.canStep(previous, next)) return false
       previous = next
     }
     return true
   }
 
   update(_time: number, delta: number) {
-    if (this.blocked) return
+    if (this.blocked || !this.ready) return
     let remaining = Math.min(delta, 50)
     if (this.updatePatrols(remaining)) return
     while (remaining > 0) {
@@ -308,18 +370,25 @@ export default class Level1 extends Phaser.Scene {
   }
 
   private beginStep(target: Point) {
-    if (!canStep(this.position, target)) return false
+    if (!this.map.canStep(this.position, target)) return false
     const patrol = this.patrols.find(({ sprite }) => {
       const cell = cellAt(sprite.x, sprite.y)
       return sprite.visible && cell.x === target.x && cell.y === target.y
     })
     if (patrol && this.graceRemaining > 0) return false
+    const tavern = this.tavern
     if (patrol || (target.x === tavern.x && target.y === tavern.y)) {
       this.path = []
       this.game.events.emit('encounter', patrol?.enemy)
       return true
     }
 
+    const landmark = this.landmarks.find(({ point }) => point.x === target.x && point.y === target.y)
+    if (landmark) {
+      this.path = []
+      this.game.events.emit('world-landmark', landmark.action)
+      return false
+    }
     const dx = target.x - this.position.x
     const dy = target.y - this.position.y
     if (dx) this.hero.setFlipX(dx < 0)

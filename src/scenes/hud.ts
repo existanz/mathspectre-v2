@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import iconsUrl from '../assets/hud-icons.png'
+import iconsUrl from '../assets/common/hud-icons.png'
 import type { Skill } from '../game/math'
 import { maxHealth } from '../game/save'
 import { spellIcon } from './sprites'
@@ -9,7 +9,7 @@ interface HudState {
   hp: number
   coins: number
   potions: number
-  addition: boolean
+  known: Skill[]
   choosingSpell: boolean
 }
 
@@ -80,12 +80,11 @@ export default class Hud extends Phaser.Scene {
   private refresh() {
     if (!this.healthFill) return
     const state = this.state
-    if (state?.choosingSpell && this.choices.size === 0) {
-      this.choices.set('compare', this.spellButton('compare', 0, '1'))
-      this.choices.set('add', this.spellButton('add', 1, '2'))
-    }
+    if (state?.choosingSpell) state.known.forEach((skill, i) => {
+      if (!this.choices.has(skill)) this.choices.set(skill, this.spellButton(skill, i, String(i + 1)))
+    })
     for (const [skill, choice] of this.choices) {
-      const shown = !!state?.choosingSpell && (skill === 'compare' || state.addition)
+      const shown = !!state?.choosingSpell && state.known.includes(skill)
       choice.setVisible(shown)
       const background = choice.first as Phaser.GameObjects.Rectangle
       background.setFillStyle(0x263936, 0)
@@ -93,7 +92,7 @@ export default class Hud extends Phaser.Scene {
       else background.disableInteractive()
     }
     if (!state) return
-    const labels = [String(state.hp), String(state.coins), String(state.potions), state.addition ? '2' : '1']
+    const labels = [String(state.hp), String(state.coins), String(state.potions), String(state.known.length)]
     this.values.forEach((value, i) => value.setText(labels[i]))
     const ratio = Phaser.Math.Clamp(state.hp / maxHealth, 0, 1)
     this.healthFill.setDisplaySize(healthWidth * ratio, 32).setFillStyle(healthColor(ratio), .82)

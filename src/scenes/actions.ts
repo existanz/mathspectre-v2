@@ -1,8 +1,8 @@
 import Phaser from 'phaser'
-import inventoryUrl from '../assets/tavern/inventory.png'
-import roomKeyUrl from '../assets/tavern/room-key.png'
-import coinsUrl from '../assets/tavern/inventory-coins.png'
-import potionUrl from '../assets/tavern/inventory-potion.png'
+import inventoryUrl from '../assets/common/tavern/inventory.png'
+import roomKeyUrl from '../assets/common/tavern/room-key.png'
+import coinsUrl from '../assets/common/tavern/inventory-coins.png'
+import potionUrl from '../assets/common/tavern/inventory-potion.png'
 import { viewHeight, viewWidth } from './art'
 
 const inventoryItemTextures = { coin: 'tavern-inventory-coins', potion: 'tavern-inventory-potion', key: 'tavern-room-key' }
@@ -33,7 +33,7 @@ export interface TavernInventory {
 }
 
 interface ActionState {
-  screen: 'world' | 'tavern' | 'battle' | 'practice' | 'spellbook'
+  screen: 'world' | 'tavern' | 'battle' | 'practice' | 'spellbook' | 'worldmap'
   question: boolean
   notice: string
   noticeRevision: number
@@ -65,7 +65,7 @@ export default class Actions extends Phaser.Scene {
     if (!this.drawn) return
     this.drawn.clear(true, true)
     this.showNotice(screen, question ? '' : notice, motion, noticeRevision)
-    if (screen === 'spellbook') return
+    if (screen === 'spellbook' || screen === 'worldmap') return
     if (screen === 'tavern') {
       if (inventory) this.showInventory(inventory)
       return

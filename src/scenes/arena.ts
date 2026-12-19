@@ -4,10 +4,10 @@ import type { Skill } from '../game/math'
 import { paintGround } from './art'
 import { enemy, hero, setIdle, spellEffect } from './sprites'
 import type { EnemySheet } from './sprites'
-import type { EnemyAppearance } from '../game/world'
+import type { EnemyAppearance, WorldId } from '../game/world'
 
-function paintClearing(scene: Phaser.Scene) {
-  paintGround(scene)
+function paintClearing(scene: Phaser.Scene, biome: WorldId) {
+  paintGround(scene, biome)
   scene.add.rectangle(384, 208, 768, 416, 0x0d1524, .45)
   scene.add.ellipse(384, 264, 480, 128, 0x8f9b72, .29)
 }
@@ -22,8 +22,8 @@ export class Arena extends Phaser.Scene {
 
   constructor() { super('Arena') }
 
-  create(data: { enemy: EnemyAppearance; enemySheet: EnemySheet<EnemyAppearance>; enemyMaxHealth: number; motion: boolean }) {
-    paintClearing(this)
+  create(data: { enemy: EnemyAppearance; enemySheet: EnemySheet<EnemyAppearance>; enemyMaxHealth: number; motion: boolean; biome: WorldId }) {
+    paintClearing(this, data.biome)
     this.hero = hero(this, 215, 245, data.motion).setDisplaySize(96, 96)
     this.enemy = enemy(this, data.enemySheet, data.enemy, 553, 245, data.motion).setDisplaySize(96, 96).setFlipX(true)
     this.enemyMaxHealth = data.enemyMaxHealth
@@ -47,7 +47,7 @@ export class Arena extends Phaser.Scene {
     return showHealthChange(this, incoming ? this.hero : this.enemy, -damage, motion)
   }
 
-  cast(kind: 'compare' | 'add' | 'enemy', outcome: 'hit' | 'miss' | 'blocked', damage: number, linger: boolean, done: () => void, enemyHp?: number) {
+  cast(kind: Skill | 'enemy', outcome: 'hit' | 'miss' | 'blocked', damage: number, linger: boolean, done: () => void, enemyHp?: number) {
     const incoming = kind === 'enemy'
     const caster = incoming ? this.enemy : this.hero
     const target = incoming ? this.hero : this.enemy
@@ -94,8 +94,8 @@ export class Lesson extends Phaser.Scene {
 
   constructor() { super('Lesson') }
 
-  create(data: { motion: boolean }) {
-    paintClearing(this)
+  create(data: { motion: boolean; biome: WorldId }) {
+    paintClearing(this, data.biome)
     this.hero = hero(this, 368, 245, data.motion).setDisplaySize(96, 96)
   }
 

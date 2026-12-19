@@ -55,7 +55,7 @@ export default class Quiz extends Phaser.Scene {
 
   updateValue(question: Question) {
     const { a, b, skill } = question.task
-    this.equation?.setText(skill === 'compare' ? `${a}  ?  ${b}` : `${a} + ${b} = ${question.value || '?'}`)
+    this.equation?.setText(skill === 'compare' ? `${a}  ?  ${b}` : `${a} ${skill === 'add' ? '+' : '−'} ${b} = ${question.value || '?'}`)
     if (this.submit) {
       this.submit.setFillStyle(question.value ? keyColor : 0x253232)
       if (question.value) this.submit.setInteractive({ useHandCursor: true })

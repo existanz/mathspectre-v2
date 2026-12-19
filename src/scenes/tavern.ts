@@ -1,9 +1,8 @@
 import Phaser from 'phaser'
-import barUrl from '../assets/tavern/bar.png'
-import shelfUrl from '../assets/tavern/shelf.png'
-import potionsUrl from '../assets/tavern/potions.png'
-import roomUrl from '../assets/tavern/room.png'
-import bartenderUrl from '../assets/charasters/bartender.png'
+import shelfUrl from '../assets/common/tavern/shelf.png'
+import potionsUrl from '../assets/common/tavern/potions.png'
+import { worlds } from '../game/world'
+import type { WorldId } from '../game/world'
 import { showHealthChange } from './floating-number'
 import { hero, setIdle } from './sprites'
 
@@ -14,7 +13,7 @@ const objects = {
     { id: 'bartender', label: 'Бармен', x: 382, y: 175, width: 290, height: 128, foot: 256 },
     { id: 'hearth', label: 'Очаг', x: 133, y: 176, width: 117, height: 105, foot: 250 },
     { id: 'upstairs', label: 'В комнату', x: 614, y: 159, width: 74, height: 138, foot: 249 },
-    { id: 'door', label: 'Выход в рощу', x: 713, y: 300, width: 70, height: 106, foot: 380 },
+    { id: 'door', label: 'Выход', x: 713, y: 300, width: 70, height: 106, foot: 380 },
   ],
   room: [
     { id: 'bed', label: 'Кровать', x: 145, y: 217, width: 124, height: 171, foot: 324 },
@@ -35,25 +34,29 @@ export default class Tavern extends Phaser.Scene {
   private walker!: Phaser.GameObjects.Sprite
   private motion = true
   private area: TavernArea = 'bar'
+  private biome: WorldId = 'winter'
+
+  init({ biome }: { biome: WorldId }) { this.biome = biome }
 
   constructor() { super('Tavern') }
 
   preload() {
-    if (!this.textures.exists('bartender')) this.load.image('bartender', bartenderUrl)
-    if (!this.textures.exists('tavern-bar')) this.load.image('tavern-bar', barUrl)
+    const { bartender, bar, room } = worlds[this.biome].tavern
+    if (!this.textures.exists(`${this.biome}-bartender`)) this.load.image(`${this.biome}-bartender`, bartender)
+    if (!this.textures.exists(`${this.biome}-tavern-bar`)) this.load.image(`${this.biome}-tavern-bar`, bar)
+    if (!this.textures.exists(`${this.biome}-tavern-room`)) this.load.image(`${this.biome}-tavern-room`, room)
     if (!this.textures.exists('tavern-shelf')) this.load.image('tavern-shelf', shelfUrl)
     if (!this.textures.exists('tavern-potions')) this.load.image('tavern-potions', potionsUrl)
-    if (!this.textures.exists('tavern-room')) this.load.image('tavern-room', roomUrl)
   }
 
   create({ area, motion }: { area: TavernArea; motion: boolean }) {
     this.walk = undefined
     this.motion = motion
     this.area = area
-    this.add.image(0, 0, 'tavern-' + area).setOrigin(0)
+    this.add.image(0, 0, `${this.biome}-tavern-${area}`).setOrigin(0)
     if (area === 'bar') {
       this.add.image(382, 138, 'tavern-shelf')
-      this.add.image(382, 156, 'bartender').setDisplaySize(64, 64).setCrop(0, 0, 48, 37)
+      this.add.image(382, 156, `${this.biome}-bartender`).setDisplaySize(64, 64).setCrop(0, 0, 48, 37)
       this.add.image(466, 181, 'tavern-potions').setOrigin(.5, 1)
     }
     this.walker = hero(this, area === 'room' ? 632 : 610, area === 'room' ? 318 : 278, motion)
