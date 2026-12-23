@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { compareKeys, helpControl, numberKeys, numberLine } from '../game/question'
+import { compareKeys, comparisonHint, helpControl, numberKeys, numberLine } from '../game/question'
 import type { Question } from '../game/question'
 import { hudHeight } from './hud'
 import { viewWidth } from './art'
@@ -47,8 +47,11 @@ export default class Quiz extends Phaser.Scene {
     }
     this.updateValue(question)
     if (!guard) {
-      if (question.help) this.drawLine(question, motion)
-      const { action, label } = helpControl(question.help)
+      if (question.help) {
+        if (compare) this.drawComparison(question, motion)
+        else this.drawLine(question, motion)
+      }
+      const { action, label } = helpControl(question.help, task.skill)
       this.key(569, 342, 322, 61, label, action, 24)
     }
   }
@@ -63,26 +66,102 @@ export default class Quiz extends Phaser.Scene {
     }
   }
 
+  private drawComparison(question: Question, motion: boolean) {
+    const { a, b } = question.task
+    const { instruction, result } = comparisonHint(question.task)
+    const explain = question.help === 2
+    this.text(416, 86, explain ? 'Соедини кружки попарно. Где их больше?' : instruction, 21)
+      .setWordWrapWidth(306, true)
+
+    const paired = Math.min(a, b)
+    const pairDelay = 125
+    const x = (i: number) => 458 + i * 27
+    const rows = [158, 215]
+
+    for (const [row, count] of [a, b].entries()) {
+      const y = rows[row]
+      this.drawn?.add(this.add.rectangle(581, y, 274, 32, 0x253936))
+      this.text(425, y, String(count), 25, accent).setOrigin(.5)
+      for (let i = 0; i < count; i++) {
+        this.drawn?.add(this.add.circle(x(i), y, 10, 0x9dcce1).setStrokeStyle(2, 0x476f7d))
+        if (!explain || i < paired) continue
+
+        const extra = this.add.circle(x(i), y, 10, 0xf2ce89).setStrokeStyle(2, 0xffe6aa)
+        this.drawn?.add(extra)
+        if (motion) {
+          extra.setAlpha(0)
+          this.tweens.add({ targets: extra, alpha: 1, delay: paired * pairDelay + 150, duration: 250 })
+        }
+      }
+    }
+
+    if (!explain) return
+    for (let i = 0; i < paired; i++) {
+      const pair = this.add.rectangle(x(i), rows[0] + 10, 3, rows[1] - rows[0] - 20, 0x8ebcad)
+        .setOrigin(.5, 0)
+      this.drawn?.add(pair)
+      if (motion) {
+        pair.setScale(1, 0)
+        this.tweens.add({ targets: pair, scaleY: 1, delay: i * pairDelay, duration: 230 })
+      }
+    }
+    const explanation = this.text(416, 254, result, 22).setWordWrapWidth(306, true)
+    if (motion) {
+      explanation.setAlpha(0)
+      this.tweens.add({ targets: explanation, alpha: 1, delay: paired * pairDelay + 250, duration: 200 })
+    }
+  }
+
   private drawLine(question: Question, motion: boolean) {
-    const { start, end, instruction, result } = numberLine(question.task)
-    this.text(416, 86, instruction, 24).setWordWrapWidth(306, true)
+    const { start, end, direction, instruction, result } = numberLine(question.task)
+    this.text(416, 86, instruction, 22).setWordWrapWidth(306, true)
     const x = (n: number) => 423 + n * 29
     const y = 218
     this.drawn?.add(this.add.rectangle(x(5), y, x(10) - x(0), 3, 0x91a69e))
     for (let i = 0; i <= 10; i++) {
-      const along = i >= Math.min(start, end) && i <= Math.max(start, end)
       const dot = this.add.circle(x(i), y, i === start ? 7 : 4, i === start ? 0xb9e8ff : 0x91a69e)
       this.drawn?.add(dot)
       this.text(x(i), y + 23, String(i), 19).setOrigin(.5)
-      if (question.help !== 2 || !along || i === start) continue
-      const step = this.add.circle(x(i), y, i === end ? 8 : 6, 0xf2ce89)
-      this.drawn?.add(step)
-      if (motion) {
-        step.setAlpha(0)
-        this.tweens.add({ targets: step, alpha: 1, duration: 180, delay: Math.abs(i - start) * 145 })
-      }
     }
-    if (question.help === 2) this.text(416, 257, result, 23).setWordWrapWidth(306, true)
+
+    if (question.help !== 2) return
+    const steps = Math.abs(end - start)
+    const duration = 380
+    for (let i = 0; i < steps; i++) {
+      const from = x(start + direction * i)
+      const to = x(start + direction * (i + 1))
+      const arc = this.add.graphics()
+      this.drawn?.add(arc)
+      const count = this.text((from + to) / 2, y - 43, String(i + 1), 16, accent).setOrigin(.5)
+      const draw = (progress: number) => {
+        arc.clear().lineStyle(3, 0xf2ce89)
+        arc.beginPath().moveTo(from, y)
+        for (let segment = 1; segment <= 16; segment++) {
+          const t = progress * segment / 16
+          arc.lineTo(Phaser.Math.Linear(from, to, t), y - Math.sin(Math.PI * t) * 29)
+        }
+        arc.strokePath()
+        arc.fillStyle(0xf2ce89).fillCircle(
+          Phaser.Math.Linear(from, to, progress), y - Math.sin(Math.PI * progress) * 29,
+          progress === 1 && i === steps - 1 ? 8 : 5,
+        )
+      }
+
+      if (motion) {
+        count.setAlpha(0)
+        this.tweens.addCounter({
+          from: 0, to: 1, delay: i * duration, duration,
+          onUpdate: tween => draw(tween.getValue() ?? 0),
+          onComplete: () => { draw(1); count.setAlpha(1) },
+        })
+      } else draw(1)
+    }
+
+    const explanation = this.text(416, 257, result, 23).setWordWrapWidth(306, true)
+    if (motion && steps) {
+      explanation.setAlpha(0)
+      this.tweens.add({ targets: explanation, alpha: 1, delay: steps * duration, duration: 200 })
+    }
   }
 
   private key(x: number, y: number, width: number, height: number, label: string, action: string, size: number) {

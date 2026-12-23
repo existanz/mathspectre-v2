@@ -223,6 +223,12 @@ export default class World extends Phaser.Scene {
     this.direction = { x: 0, y: 0 }
   }
 
+  restart(data: WorldStart) {
+    this.lock(true)
+    this.ready = false
+    this.scene.restart(data)
+  }
+
   relocate(point: Point) {
     this.position = { ...point }
     this.path = []
@@ -331,6 +337,7 @@ export default class World extends Phaser.Scene {
     while (remaining > 0) {
       if (!this.stepping) {
         this.startNextStep()
+        if (this.blocked || !this.ready) return
         if (!this.stepping) {
           if (this.hero.anims.currentAnim?.key === 'hero-walk') setIdle(this.hero, this.motion)
           return
@@ -387,7 +394,7 @@ export default class World extends Phaser.Scene {
     if (landmark) {
       this.path = []
       this.game.events.emit('world-landmark', landmark.action)
-      return false
+      return true
     }
     const dx = target.x - this.position.x
     const dy = target.y - this.position.y

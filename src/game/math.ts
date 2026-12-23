@@ -16,15 +16,34 @@ export function taskFor(skill: Skill, difficulty: Difficulty, history: Attempt[]
   const independent = recent.filter(record => record.solved && record.errors === 0 && record.help === 0).length
   const limit = difficulty === 'gentle' ? 5 : difficulty === 'brave' || independent >= 4 ? 10 : 7
   const roll = (max: number) => Math.floor(Math.random() * (max + 1))
-  const a = roll(limit)
-  const bLimit = skill === 'compare' ? limit : skill === 'add' ? limit - a : a
-  const b = roll(bLimit)
-  if (previous?.skill === skill && a === previous.a && b === previous.b) {
-    if (b > 0) return { skill, a, b: b - 1 }
-    if (bLimit === 0) return { skill, a: skill === 'subtract' ? 1 : a - 1, b }
-    return { skill, a, b: 1 }
+  if (skill === 'compare') {
+    const a = roll(limit)
+    const b = roll(limit)
+    if (previous?.skill === skill && a === previous.a && b === previous.b) {
+      return { skill, a, b: b > 0 ? b - 1 : 1 }
+    }
+    return { skill, a, b }
   }
-  return { skill, a, b }
+
+  // Keep easy arithmetic facts occasional, including subtraction to zero.
+  const isSimple = ({ a, b }: Task) => a < 2 || b < 2 || (skill === 'subtract' && a === b)
+  const previousTask = previous?.skill === skill ? previous : recent.at(-1)
+  const simple: Task[] = []
+  const standard: Task[] = []
+  for (let a = 0; a <= limit; a++) {
+    const bLimit = skill === 'add' ? limit - a : a
+    for (let b = 0; b <= bLimit; b++) {
+      if (a === 0 && b === 0) continue
+      if (a === previousTask?.a && b === previousTask.b) continue
+      const task = { skill, a, b }
+      const pool = isSimple(task) ? simple : standard
+      pool.push(task)
+    }
+  }
+
+  const previousWasSimple = previousTask && isSimple(previousTask)
+  const pool = !previousWasSimple && Math.random() < .12 ? simple : standard
+  return pool[roll(pool.length - 1)]
 }
 
 export function answerFor({ skill, a, b }: Task): string {

@@ -3,7 +3,7 @@ import type Phaser from 'phaser'
 import { battleRules } from './game/battle'
 import { spells, spellDamage, taskFor } from './game/math'
 import type { Attempt, Difficulty, Skill } from './game/math'
-import { compareKeys, helpControl, numberKeys, numberLine, Question } from './game/question'
+import { compareKeys, comparisonHint, helpControl, numberKeys, numberLine, Question } from './game/question'
 import { completed, enterBiome, levelProgress, lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/save'
 import { biomes, isPlayable, neighborBiome, worlds } from './game/world'
 import type { Enemy, Point, WorldId } from './game/world'
@@ -164,14 +164,12 @@ export class GameUI {
   private startWorld(position: Point, notice: string) {
     const scene = this.overlayScene
     if (scene) this.game.scene.stop(scene)
-    this.world.lock(true)
-    this.game.scene.stop('World')
     this.screen = 'world'
     this.tavernMenu = undefined
     this.question = undefined
     this.battle = undefined
     this.notice = notice
-    this.game.scene.start('World', {
+    this.world.restart({
       biome: this.save.biome, position, defeated: this.progress.defeated, motion: this.save.motion,
     })
   }
@@ -343,7 +341,9 @@ export class GameUI {
     const guard = this.phase === 'guard'
     const attempt = question.submit(value, guard)
     if (!attempt) {
-      this.notice = 'Попробуй ещё раз. Числовая прямая поможет.'
+      this.notice = question.task.skill === 'compare'
+        ? 'Попробуй ещё раз. Сосчитай кружки.'
+        : 'Попробуй ещё раз. Числовая прямая поможет.'
       this.render(true)
       return
     }
@@ -739,15 +739,15 @@ export class GameUI {
     const { task, help, value } = this.question!
     const guard = this.phase === 'guard'
     const compare = task.skill === 'compare'
-    const line = numberLine(task)
-    const helper = helpControl(help)
+    const hint = compare ? comparisonHint(task) : numberLine(task)
+    const helper = helpControl(help, task.skill)
     const escape = (text: string) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;')
     return `<div class="keyboard-quiz" aria-label="Задание">
       <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} ${task.skill === 'add' ? '+' : '−'} ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
       ${(compare ? compareKeys : numberKeys).map(key =>
         button(escape(key.action), escape('accessible' in key && typeof key.accessible === 'string' ? key.accessible : key.label), key.action === 'submit' && !value)
       ).join('')}
-      ${guard ? '' : `${help ? `<p>${escape(line.instruction)} ${help === 2 ? escape(line.result) : ''}</p>` : ''}
+      ${guard ? '' : `${help ? `<p>${escape(hint.instruction)} ${help === 2 ? escape(hint.result) : ''}</p>` : ''}
         ${button(helper.action, helper.label)}`}
       </div>`
   }

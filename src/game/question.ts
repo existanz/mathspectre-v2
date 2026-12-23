@@ -1,5 +1,5 @@
 import { answerFor, nextHelp } from './math'
-import type { Attempt, Help, Task } from './math'
+import type { Attempt, Help, Skill, Task } from './math'
 
 export class Question {
   help: Help = 0
@@ -31,15 +31,20 @@ export class Question {
 }
 
 export function numberLine({ a, b, skill }: Task) {
-  const end = skill === 'add' ? a + b : skill === 'subtract' ? a - b : b
-  const instruction = skill !== 'compare'
-    ? `Начни на ${a}. Сделай ${b} шагов ${skill === 'add' ? 'вправо' : 'влево'}. Считай переходы между отметками.`
-    : `Начни на ${a}. Найди ${b}. Какое число находится правее?`
-  const result = skill !== 'compare'
-    ? `${b === 0 ? 'Шагов нет. ' : ''}Остановка на отметке ${end}.`
-    : a === b ? 'Числа стоят на одной отметке. Выбери =.'
-      : `${Math.max(a, b)} правее ${Math.min(a, b)}. Выбери ${answerFor({ a, b, skill })}.`
-  return { start: a, end, instruction, result }
+  const direction = skill === 'add' ? 1 : -1
+  const end = a + direction * b
+  const steps = b === 1 ? 'шаг' : b >= 2 && b <= 4 ? 'шага' : 'шагов'
+  const instruction = `Начни с ${a}. Сделай ${b} ${steps} ${direction === 1 ? 'вправо' : 'влево'}.`
+  const result = b === 0 ? `Шагов нет. Остались на числе ${a}.` : `Остановка на числе ${end}.`
+  return { start: a, end, direction, instruction, result }
+}
+
+export function comparisonHint(task: Task) {
+  const { a, b } = task
+  return {
+    instruction: 'Сосчитай кружки у каждого числа. Где их больше?',
+    result: `${a === b ? 'Кружков поровну.' : `У числа ${Math.max(a, b)} больше кружков.`} ${a} ${answerFor(task)} ${b}.`,
+  }
 }
 
 export const compareKeys = [
@@ -54,7 +59,7 @@ export const numberKeys = [
   { label: '7', action: 'digit:7' }, { label: '8', action: 'digit:8' }, { label: '9', action: 'digit:9' }, { label: '✓', action: 'submit', accessible: 'Проверить' },
 ]
 
-export function helpControl(help: Help) {
+export function helpControl(help: Help, skill: Skill) {
   if (help === 2) return { action: 'replay', label: 'Повторить объяснение' }
-  return { action: 'help', label: help === 1 ? 'Показать шаги' : 'Подсказка' }
+  return { action: 'help', label: help === 1 ? (skill === 'compare' ? 'Показать пары' : 'Показать шаги') : 'Подсказка' }
 }
