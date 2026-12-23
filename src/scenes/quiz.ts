@@ -28,13 +28,20 @@ export default class Quiz extends Phaser.Scene {
     this.submit = undefined
     if (!question) return
 
-    const { task } = question
+    const task = question.currentTask
     const compare = task.skill === 'compare'
     const center = guard ? viewWidth / 2 : 207
     this.drawn.add(this.add.rectangle(14, hudHeight + 10, 740, 341, 0x132122, .96)
       .setOrigin(0).setStrokeStyle(2, 0x566d65))
     if (guard) this.text(center, 91, 'Отрази удар', 24).setOrigin(.5)
-    this.equation = this.text(center, compare ? 142 : 112, '', 50, accent).setOrigin(.5)
+    const progress = question.expressionProgress
+    if (progress) {
+      this.drawn.add(this.add.rectangle(progress.active === 'left' ? 106 : 308, 83, 156, 32, 0x466763))
+      this.text(106, 83, progress.left, 25, progress.active === 'left' ? accent : textColor).setOrigin(.5)
+      this.text(207, 83, '?', 25).setOrigin(.5)
+      this.text(308, 83, progress.right, 25, progress.active === 'right' ? accent : textColor).setOrigin(.5)
+    }
+    this.equation = this.text(center, compare ? 142 : progress ? 121 : 112, '', progress ? 42 : 50, accent).setOrigin(.5)
     if (compare) {
       compareKeys.forEach(({ label, action }, i) => this.key(center + (i - 1) * 112, 262, 102, 96, label, action, 49))
     } else {
@@ -48,7 +55,8 @@ export default class Quiz extends Phaser.Scene {
     this.updateValue(question)
     if (!guard) {
       if (question.help) {
-        if (compare) this.drawComparison(question, motion)
+        if (compare && Math.max(task.a, task.b) > 10) this.drawLargeComparison(question, motion)
+        else if (compare) this.drawComparison(question, motion)
         else this.drawLine(question, motion)
       }
       const { action, label } = helpControl(question.help, task.skill)
@@ -57,7 +65,7 @@ export default class Quiz extends Phaser.Scene {
   }
 
   updateValue(question: Question) {
-    const { a, b, skill } = question.task
+    const { a, b, skill } = question.currentTask
     this.equation?.setText(skill === 'compare' ? `${a}  ?  ${b}` : `${a} ${skill === 'add' ? '+' : '−'} ${b} = ${question.value || '?'}`)
     if (this.submit) {
       this.submit.setFillStyle(question.value ? keyColor : 0x253232)
@@ -67,8 +75,8 @@ export default class Quiz extends Phaser.Scene {
   }
 
   private drawComparison(question: Question, motion: boolean) {
-    const { a, b } = question.task
-    const { instruction, result } = comparisonHint(question.task)
+    const { a, b } = question.currentTask
+    const { instruction, result } = comparisonHint(question.currentTask)
     const explain = question.help === 2
     this.text(416, 86, explain ? 'Соедини кружки попарно. Где их больше?' : instruction, 21)
       .setWordWrapWidth(306, true)
@@ -112,8 +120,40 @@ export default class Quiz extends Phaser.Scene {
     }
   }
 
+  private drawLargeComparison(question: Question, motion: boolean) {
+    const { a, b } = question.currentTask
+    const { result } = comparisonHint(question.currentTask)
+    const explain = question.help === 2
+    const paired = Math.min(a, b)
+    this.text(569, 94, explain ? 'Сопоставь кружки попарно' : 'Где больше кружков?', 21).setOrigin(.5)
+    for (const [group, count] of [a, b].entries()) {
+      const center = group === 0 ? 487 : 651
+      this.text(center, 124, String(count), 24, accent).setOrigin(.5)
+      this.drawn?.add(this.add.rectangle(center, 187, 134, 104, 0x253936))
+      for (let i = 0; i < count; i++) {
+        const x = center + (i % 5 - 2) * 24
+        const y = 150 + Math.floor(i / 5) * 25
+        this.drawn?.add(this.add.circle(x, y, 9, 0x9dcce1).setStrokeStyle(1, 0x476f7d))
+        if (!explain) continue
+        const matched = i < paired
+        const dot = this.add.circle(x, y, 9, matched ? 0x76b6a4 : 0xf2ce89)
+        this.drawn?.add(dot)
+        if (motion) {
+          dot.setAlpha(0)
+          this.tweens.add({ targets: dot, alpha: 1, duration: 180, delay: (matched ? i : paired) * 85 })
+        }
+      }
+    }
+    if (!explain) return
+    const explanation = this.text(416, 254, result, 22).setWordWrapWidth(306, true)
+    if (motion) {
+      explanation.setAlpha(0)
+      this.tweens.add({ targets: explanation, alpha: 1, delay: paired * 85 + 200, duration: 200 })
+    }
+  }
+
   private drawLine(question: Question, motion: boolean) {
-    const { start, end, direction, instruction, result } = numberLine(question.task)
+    const { start, end, direction, instruction, result } = numberLine(question.currentTask)
     this.text(416, 86, instruction, 22).setWordWrapWidth(306, true)
     const x = (n: number) => 423 + n * 29
     const y = 218

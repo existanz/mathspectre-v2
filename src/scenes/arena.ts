@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { showHealthChange } from './floating-number'
 import type { Skill } from '../game/math'
 import { paintGround } from './art'
-import { enemy, hero, setIdle, spellEffect } from './sprites'
+import { enemy, hero, setIdle, spellEffect, trainingDummyKey } from './sprites'
 import type { EnemySheet } from './sprites'
 import type { EnemyAppearance, WorldId } from '../game/world'
 
@@ -13,6 +13,49 @@ function paintClearing(scene: Phaser.Scene, biome: WorldId) {
 }
 
 const enemyBarWidth = 94
+type CastOutcome = 'hit' | 'miss' | 'blocked'
+
+function castProjectile(
+  scene: Phaser.Scene, caster: Phaser.GameObjects.Sprite, target: Phaser.GameObjects.Sprite,
+  kind: Skill | 'enemy', outcome: CastOutcome, impact: () => number, linger: boolean, done: () => void,
+) {
+  const incoming = kind === 'enemy'
+  const direction = incoming ? -1 : 1
+  caster.play(caster.name + '-cast').once('animationcomplete', () => setIdle(caster, true))
+  const projectile = spellEffect(scene, kind, caster.x + 32 * direction, caster.y - 14)
+  projectile.setFlipX(!incoming)
+  scene.tweens.add({
+    targets: projectile,
+    x: outcome === 'miss' ? (caster.x + target.x) / 2 : target.x - direction * 18,
+    y: outcome === 'miss' ? target.y - 57 : target.y - 12,
+    alpha: outcome === 'miss' ? 0 : 1,
+    duration: 420,
+    ease: 'Sine.easeInOut',
+    onComplete: () => {
+      projectile.destroy()
+      if (outcome === 'miss') { done(); return }
+      if (!incoming && outcome === 'hit') {
+        scene.tweens.add({
+          targets: target,
+          x: target.x + 8,
+          duration: 80,
+          ease: 'Sine.easeOut',
+          yoyo: true,
+        })
+      }
+      const duration = impact()
+      if (linger && duration) scene.time.delayedCall(duration, done)
+      const burst = spellEffect(scene, outcome === 'blocked' ? 'shield' : 'impact', target.x, target.y)
+      scene.tweens.add({
+        targets: burst, alpha: 0, duration: 245,
+        onComplete: () => {
+          burst.destroy()
+          if (!linger || !duration) done()
+        },
+      })
+    },
+  })
+}
 
 export class Arena extends Phaser.Scene {
   private hero!: Phaser.GameObjects.Sprite
@@ -47,63 +90,36 @@ export class Arena extends Phaser.Scene {
     return showHealthChange(this, incoming ? this.hero : this.enemy, -damage, motion)
   }
 
-  cast(kind: Skill | 'enemy', outcome: 'hit' | 'miss' | 'blocked', damage: number, linger: boolean, done: () => void, enemyHp?: number) {
+  cast(kind: Skill | 'enemy', outcome: CastOutcome, damage: number, linger: boolean, done: () => void, enemyHp?: number) {
     const incoming = kind === 'enemy'
     const caster = incoming ? this.enemy : this.hero
     const target = incoming ? this.hero : this.enemy
-    const direction = incoming ? -1 : 1
-    caster.play(caster.name + '-cast').once('animationcomplete', () => setIdle(caster, true))
-    const projectile = spellEffect(this, kind, caster.x + 32 * direction, caster.y - 14)
-    projectile.setFlipX(!incoming)
-    this.tweens.add({
-      targets: projectile,
-      x: outcome === 'miss' ? (caster.x + target.x) / 2 : target.x - direction * 18,
-      y: outcome === 'miss' ? target.y - 57 : target.y - 12,
-      alpha: outcome === 'miss' ? 0 : 1,
-      duration: 420,
-      ease: 'Sine.easeInOut',
-      onComplete: () => {
-        projectile.destroy()
-        if (outcome === 'miss') { done(); return }
-        if (!incoming && outcome === 'hit') {
-          this.tweens.add({
-            targets: target,
-            x: target.x + 8,
-            duration: 80,
-            ease: 'Sine.easeOut',
-            yoyo: true,
-          })
-        }
-        const duration = damage > 0 ? this.showDamage(incoming, damage, true, enemyHp) : 0
-        if (linger && duration) this.time.delayedCall(duration, done)
-        const burst = spellEffect(this, outcome === 'blocked' ? 'shield' : 'impact', target.x, target.y)
-        this.tweens.add({
-          targets: burst, alpha: 0, duration: 245,
-          onComplete: () => {
-            burst.destroy()
-            if (!linger || !duration) done()
-          },
-        })
-      },
-    })
+    castProjectile(this, caster, target, kind, outcome,
+      () => damage > 0 ? this.showDamage(incoming, damage, true, enemyHp) : 0, linger, done)
   }
 }
 
 export class Lesson extends Phaser.Scene {
   private hero!: Phaser.GameObjects.Sprite
+  private dummy!: Phaser.GameObjects.Sprite
 
   constructor() { super('Lesson') }
 
   create(data: { motion: boolean; biome: WorldId }) {
     paintClearing(this, data.biome)
-    this.hero = hero(this, 368, 245, data.motion).setDisplaySize(96, 96)
+    this.hero = hero(this, 215, 245, data.motion).setDisplaySize(96, 96)
+    this.dummy = this.add.sprite(553, 245, trainingDummyKey).setDisplaySize(96, 96)
   }
 
   setMotion(motion: boolean) { setIdle(this.hero, motion) }
 
-  demonstrate(skill: Skill) {
-    this.hero.play('hero-cast').once('animationcomplete', () => setIdle(this.hero, true))
-    const glow = spellEffect(this, skill, 409, 224)
-    this.tweens.add({ targets: glow, y: 170, alpha: 0, duration: 600, onComplete: () => glow.destroy() })
+  demonstrate(skill: Skill, damage: number, motion: boolean, done: () => void) {
+    if (!motion) {
+      const duration = showHealthChange(this, this.dummy, -damage, false)
+      this.time.delayedCall(duration, done)
+      return
+    }
+    castProjectile(this, this.hero, this.dummy, skill, 'hit',
+      () => showHealthChange(this, this.dummy, -damage, true), true, done)
   }
 }

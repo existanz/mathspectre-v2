@@ -1,29 +1,35 @@
 import winterMapData from '../assets/level1/map.json'
 import forestMapData from '../assets/level2/map.json'
+import jungleMapData from '../assets/level3/map.json'
 import winterTiles from '../assets/level1/tiles.png'
 import forestTiles from '../assets/level2/tiles.png'
+import jungleTiles from '../assets/level3/tiles.png'
 import winterExterior from '../assets/level1/tavern/exterior.png'
 import forestExterior from '../assets/level2/tavern/exterior.png'
+import jungleExterior from '../assets/level3/tavern/exterior.png'
 import winterBar from '../assets/level1/tavern/bar.png'
 import forestBar from '../assets/level2/tavern/bar.png'
+import jungleBar from '../assets/level3/tavern/bar.png'
 import winterRoom from '../assets/level1/tavern/room.png'
 import forestRoom from '../assets/level2/tavern/room.png'
+import jungleRoom from '../assets/level3/tavern/room.png'
 import winterBartender from '../assets/level1/tavern/bartender.png'
 import forestBartender from '../assets/level2/tavern/bartender.png'
-import { enemies1, enemies2 } from '../scenes/sprites'
+import jungleBartender from '../assets/level3/tavern/bartender.png'
+import { enemies1, enemies2, enemies3 } from '../scenes/sprites'
 import type { Skill } from './math'
 
 export type Point = { x: number; y: number }
 type MapData = typeof forestMapData
 
 export const biomes = [
-  { id: 'winter', name: 'Зима', x: .13, y: .40 },
-  { id: 'forest', name: 'Лес', x: .29, y: .68 },
-  { id: 'jungle', name: 'Джунгли', x: .44, y: .35 },
-  { id: 'beach', name: 'Пляж', x: .57, y: .68 },
-  { id: 'desert', name: 'Пустыня', x: .70, y: .33 },
-  { id: 'cave', name: 'Пещера', x: .83, y: .68 },
-  { id: 'volcano', name: 'Вулкан', x: .92, y: .35 },
+  { id: 'winter', name: 'Зима', passage: 'В зимнюю долину', x: .13, y: .40 },
+  { id: 'forest', name: 'Лес', passage: 'В лес', x: .29, y: .68 },
+  { id: 'jungle', name: 'Джунгли', passage: 'В джунгли', x: .44, y: .35 },
+  { id: 'beach', name: 'Пляж', passage: 'На пляж', x: .57, y: .68 },
+  { id: 'desert', name: 'Пустыня', passage: 'В пустыню', x: .70, y: .33 },
+  { id: 'cave', name: 'Пещера', passage: 'В пещеру', x: .83, y: .68 },
+  { id: 'volcano', name: 'Вулкан', passage: 'К вулкану', x: .92, y: .35 },
 ] as const
 export type BiomeId = typeof biomes[number]['id']
 export const firstBiome = biomes[0].id
@@ -94,7 +100,8 @@ class WorldMap {
   }
 }
 
-export type EnemyAppearance = 'moss' | 'root' | 'shade' | 'guardian' | 'snowling' | 'frost-imp' | 'ice-spirit' | 'ice-guardian'
+export type EnemyAppearance = 'moss' | 'root' | 'shade' | 'guardian' | 'snowling' | 'frost-imp' | 'ice-spirit' | 'ice-guardian' |
+  'chameleon' | 'vine' | 'orchid' | 'jungle-guardian'
 
 export interface Enemy extends Point {
   id: string
@@ -108,6 +115,7 @@ export interface Enemy extends Point {
 
 const forestMap = new WorldMap(forestMapData)
 const winterMap = new WorldMap(winterMapData)
+const jungleMap = new WorldMap(jungleMapData)
 const forestEnemies: readonly Enemy[] = [
   { id: 'moss', appearance: 'moss', name: 'Моховик', ...forestMap.location('moss'), hp: 18, damage: 3, reward: 4 },
   { id: 'root', appearance: 'root', name: 'Корешок', ...forestMap.location('root'), hp: 24, damage: 4, reward: 5 },
@@ -125,6 +133,18 @@ const winterEnemies: readonly Enemy[] = [
   { id: 'ice-spirit', appearance: 'ice-spirit', name: 'Ледяной дух', ...winterMap.location('ice-spirit'), hp: 18, damage: 3, reward: 5 },
   { id: 'snowling-east', appearance: 'snowling', name: 'Зимний голем', ...winterMap.location('snowling-east'), hp: 20, damage: 3, reward: 6 },
   { id: 'guardian', appearance: 'ice-guardian', name: 'Хранитель льда', ...winterMap.location('guardian'), hp: 28, damage: 3, reward: 3, boss: true },
+]
+
+const jungleEnemies: readonly Enemy[] = [
+  { id: 'chameleon', appearance: 'chameleon', name: 'Хамелеон', ...jungleMap.location('chameleon'), hp: 26, damage: 4, reward: 6 },
+  { id: 'vine', appearance: 'vine', name: 'Зубастая лиана', ...jungleMap.location('vine'), hp: 30, damage: 4, reward: 6 },
+  { id: 'orchid', appearance: 'orchid', name: 'Дух орхидеи', ...jungleMap.location('orchid'), hp: 32, damage: 5, reward: 7 },
+  { id: 'chameleon-east', appearance: 'chameleon', name: 'Изумрудный ловкач', ...jungleMap.location('chameleon-east'), hp: 30, damage: 4, reward: 6 },
+  { id: 'vine-west', appearance: 'vine', name: 'Колючая лоза', ...jungleMap.location('vine-west'), hp: 32, damage: 5, reward: 7 },
+  { id: 'orchid-north', appearance: 'orchid', name: 'Цветочный призрак', ...jungleMap.location('orchid-north'), hp: 34, damage: 5, reward: 8 },
+  { id: 'chameleon-north', appearance: 'chameleon', name: 'Пятнистый страж', ...jungleMap.location('chameleon-north'), hp: 34, damage: 5, reward: 7 },
+  { id: 'vine-east', appearance: 'vine', name: 'Ловчий цветок', ...jungleMap.location('vine-east'), hp: 36, damage: 5, reward: 8 },
+  { id: 'guardian', appearance: 'jungle-guardian', name: 'Хранитель храма', ...jungleMap.location('guardian'), hp: 48, damage: 6, reward: 5, boss: true },
 ]
 
 export interface WorldConfig {
@@ -150,6 +170,12 @@ export const worlds = {
     enemySheet: enemies2, enemies: forestEnemies,
     tavern: { exterior: forestExterior, bar: forestBar, room: forestRoom, bartender: forestBartender, name: 'Лесная таверна' },
     unlock: 'subtract', groundOrigin: { x: 16, y: 25 },
+  },
+  jungle: {
+    name: 'Изумрудные джунгли', map: jungleMap, tiles: jungleTiles,
+    enemySheet: enemies3, enemies: jungleEnemies,
+    tavern: { exterior: jungleExterior, bar: jungleBar, room: jungleRoom, bartender: jungleBartender, name: 'Пальмовый приют' },
+    unlock: 'expression', groundOrigin: { x: 15, y: 25 },
   },
 } satisfies Partial<Record<BiomeId, WorldConfig>>
 

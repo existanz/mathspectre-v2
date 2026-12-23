@@ -284,7 +284,7 @@ export class GameUI {
   }
 
   private animateCast(kind: Skill | 'enemy', outcome: 'hit' | 'miss' | 'blocked', done: () => void, damage = 0, exiting = false) {
-    const sound = outcome === 'blocked' ? 'shield' : outcome === 'miss' ? 'miss' : kind === 'add' || kind === 'subtract' ? 'addition' : kind
+    const sound = outcome === 'blocked' ? 'shield' : outcome === 'miss' ? 'miss' : kind === 'add' || kind === 'subtract' ? 'addition' : kind === 'expression' ? 'compare' : kind
     playSound(this.game, sound, this.save.soundVolume)
     if (!this.game.scene.isActive('Arena')) {
       done()
@@ -339,23 +339,33 @@ export class GameUI {
     const question = this.question
     if (!question || !value) return
     const guard = this.phase === 'guard'
-    const attempt = question.submit(value, guard)
-    if (!attempt) {
-      this.notice = question.task.skill === 'compare'
+    const submission = question.submit(value, guard)
+    if (submission.kind === 'retry') {
+      this.notice = question.currentTask.skill === 'compare'
         ? 'Попробуй ещё раз. Сосчитай кружки.'
         : 'Попробуй ещё раз. Числовая прямая поможет.'
       this.render(true)
       return
     }
+    if (submission.kind === 'next') {
+      this.notice = ''
+      this.render(true)
+      return
+    }
+    const { attempt } = submission
     this.question = undefined
     if (this.screen === 'practice') {
       this.store.update(save => save.attempts.push(attempt))
       this.notice = attempt.solved ? 'Верно! Заклинание сработало.' : 'Разберём другой пример. Снова можно открыть подсказку.'
       this.phase = 'choose'
-      if (attempt.solved) playSound(this.game, attempt.skill === 'compare' ? 'compare' : 'addition', this.save.soundVolume)
-      if (attempt.solved && this.save.motion) {
+      if (attempt.solved) playSound(this.game, attempt.skill === 'compare' || attempt.skill === 'expression' ? 'compare' : 'addition', this.save.soundVolume)
+      if (attempt.solved) {
         const lesson = this.game.scene.getScene('Lesson') as Lesson
-        lesson.demonstrate(attempt.skill)
+        this.animating = true
+        lesson.demonstrate(attempt.skill, spellDamage(attempt.skill, attempt.help), this.save.motion, () => {
+          this.animating = false
+          this.render(true)
+        })
       }
     } else if (guard) {
       if (attempt.solved) {
@@ -570,7 +580,7 @@ export class GameUI {
   }
 
   private editNumber(action: string) {
-    if (!this.question || this.question.task.skill === 'compare') return
+    if (!this.question || this.question.currentTask.skill === 'compare') return
     if (action === 'submit') { this.submit(this.question.value); return }
     this.question.value = action === 'erase' ? this.question.value.slice(0, -1) :
       (this.question.value + action.slice(6)).slice(0, 2)
@@ -612,8 +622,8 @@ export class GameUI {
       return
     }
     else if (this.choosingSpell && /^[1-9]$/.test(event.key)) action = this.knownSpells[Number(event.key) - 1]
-    else if (this.question?.task.skill === 'compare' && ['<', '=', '>'].includes(event.key)) action = 'answer:' + event.key
-    else if (this.question && this.question.task.skill !== 'compare') {
+    else if (this.question?.currentTask.skill === 'compare' && ['<', '=', '>'].includes(event.key)) action = 'answer:' + event.key
+    else if (this.question && this.question.currentTask.skill !== 'compare') {
       if (/^[0-9]$/.test(event.key)) action = 'digit:' + event.key
       if (event.key === 'Backspace') action = 'erase'
       if (event.key === 'Enter' && this.question.value &&
@@ -736,13 +746,14 @@ export class GameUI {
   }
 
   private questionContent() {
-    const { task, help, value } = this.question!
+    const { currentTask: task, expressionProgress, help, value } = this.question!
     const guard = this.phase === 'guard'
     const compare = task.skill === 'compare'
     const hint = compare ? comparisonHint(task) : numberLine(task)
     const helper = helpControl(help, task.skill)
     const escape = (text: string) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;')
     return `<div class="keyboard-quiz" aria-label="Задание">
+      ${expressionProgress ? `<p>${expressionProgress.left} ? ${expressionProgress.right}. Вычисли ${expressionProgress.active === 'left' ? 'левую' : 'правую'} часть.</p>` : ''}
       <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} ${task.skill === 'add' ? '+' : '−'} ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
       ${(compare ? compareKeys : numberKeys).map(key =>
         button(escape(key.action), escape('accessible' in key && typeof key.accessible === 'string' ? key.accessible : key.label), key.action === 'submit' && !value)

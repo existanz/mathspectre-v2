@@ -112,7 +112,7 @@ export default class World extends Phaser.Scene {
     this.addLandmark('worldmap', 'Карта мира', 'signpost', '#ffdda2')
     for (const direction of [-1, 1] as const) {
       const destination = neighborBiome(this.biome, direction)
-      if (destination) this.addLandmark(`passage:${destination.id}`, `В ${destination.name.toLowerCase() === 'лес' ? 'лес' : destination.id === 'winter' ? 'зимнюю долину' : destination.name.toLowerCase()}`, direction === 1 ? 'exit-next' : 'exit-prev', '#c4e3ff')
+      if (destination) this.addLandmark(`passage:${destination.id}`, destination.passage, direction === 1 ? 'exit-next' : 'exit-prev', '#c4e3ff')
     }
     this.patrols = this.config.enemies.map((nmy, i) => {
       const corners = [

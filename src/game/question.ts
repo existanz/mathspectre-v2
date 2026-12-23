@@ -1,10 +1,15 @@
 import { answerFor, nextHelp } from './math'
-import type { Attempt, Help, Skill, Task } from './math'
+import type { ArithmeticTask, Attempt, BasicTask, Help, Skill, Task } from './math'
+
+type Submission = { kind: 'retry' } | { kind: 'next' } | { kind: 'done'; attempt: Attempt }
 
 export class Question {
   help: Help = 0
   errors = 0
   value = ''
+  private usedHelp: Help = 0
+  private leftSolved = false
+  private rightSolved = false
 
   task: Task
   practice: boolean
@@ -14,19 +19,49 @@ export class Question {
     this.practice = practice
   }
 
-  reveal() { this.help = nextHelp(this.help) }
+  get currentTask(): BasicTask {
+    if (this.task.skill !== 'expression') return this.task
+    if (this.task.left && !this.leftSolved) return this.task.left
+    if (this.task.right && !this.rightSolved) return this.task.right
+    return { skill: 'compare', a: this.task.a, b: this.task.b }
+  }
 
-  submit(value: string, guard: boolean): Attempt | undefined {
-    const solved = value === answerFor(this.task)
+  get expressionProgress() {
+    if (this.task.skill !== 'expression' || this.currentTask.skill === 'compare') return
+    const { a, b, left, right } = this.task
+    const term = (value: number, expression: ArithmeticTask | undefined, solved: boolean) =>
+      expression && !solved ? `${expression.a} ${expression.skill === 'add' ? '+' : '−'} ${expression.b}` : String(value)
+    return {
+      left: term(a, left, this.leftSolved), right: term(b, right, this.rightSolved),
+      active: left && !this.leftSolved ? 'left' : 'right',
+    }
+  }
+
+  reveal() {
+    this.help = nextHelp(this.help)
+    if (this.help > this.usedHelp) this.usedHelp = this.help
+  }
+
+  submit(value: string, guard: boolean): Submission {
+    const current = this.currentTask
+    const solved = value === answerFor(current)
     if (!solved) {
       this.errors++
       this.value = ''
-      if (!guard && this.help < 2) {
-        this.reveal()
-        return
+      if (!guard && (this.help < 2 || this.task.skill === 'expression')) {
+        if (this.help < 2) this.reveal()
+        return { kind: 'retry' }
       }
     }
-    return { ...this.task, solved, errors: this.errors, help: this.help, practice: this.practice }
+
+    if (solved && this.task.skill === 'expression' && current.skill !== 'compare') {
+      if (this.task.left && !this.leftSolved) this.leftSolved = true
+      else this.rightSolved = true
+      this.help = 0
+      this.value = ''
+      return { kind: 'next' }
+    }
+    return { kind: 'done', attempt: { ...this.task, solved, errors: this.errors, help: this.usedHelp, practice: this.practice } }
   }
 }
 

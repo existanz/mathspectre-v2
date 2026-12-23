@@ -1,11 +1,13 @@
 import type Phaser from 'phaser'
 import type { EnemyAppearance } from '../game/world'
 import heroUrl from '../assets/common/characters/hero.png'
+import trainingDummyUrl from '../assets/common/characters/training-dummy.png'
 import enemies1Url from '../assets/level1/characters/enemies.png'
 import enemies2Url from '../assets/level2/characters/enemies.png'
+import enemies3Url from '../assets/level3/characters/enemies.png'
 import spellsUrl from '../assets/common/spells.png'
 
-export type Effect = 'compare' | 'add' | 'subtract' | 'enemy' | 'shield' | 'impact'
+export type Effect = 'compare' | 'add' | 'subtract' | 'expression' | 'enemy' | 'shield' | 'impact'
 
 export interface EnemySheet<T extends string> {
   key: string
@@ -38,6 +40,18 @@ export const enemies2: EnemySheet<EnemyAppearance> = {
   ],
 }
 
+export const enemies3: EnemySheet<EnemyAppearance> = {
+  key: 'enemies3',
+  url: enemies3Url,
+  frameSize: 64,
+  rows: [
+    { id: 'chameleon', idleFrameRate: 4 },
+    { id: 'vine', idleFrameRate: 3 },
+    { id: 'orchid', idleFrameRate: 5 },
+    { id: 'jungle-guardian', idleFrameRate: 3 },
+  ],
+}
+
 const effectRows: Record<Effect, number> = {
   compare: 0,
   add: 1,
@@ -45,8 +59,10 @@ const effectRows: Record<Effect, number> = {
   enemy: 2,
   shield: 3,
   impact: 4,
+  expression: 5,
 }
 const framesPerRow = 8
+export const trainingDummyKey = 'training-dummy'
 
 export function preloadSprites<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>) {
   const loadSheet = (key: string, url: string, size: number) => {
@@ -55,6 +71,7 @@ export function preloadSprites<T extends string>(scene: Phaser.Scene, sheet: Ene
   loadSheet('hero', heroUrl, 64)
   loadSheet(sheet.key, sheet.url, sheet.frameSize ?? 32)
   loadSheet('spells', spellsUrl, 32)
+  if (!scene.textures.exists(trainingDummyKey)) scene.load.image(trainingDummyKey, trainingDummyUrl)
 }
 
 export function prepareSprites<T extends string>(scene: Phaser.Scene, sheet: EnemySheet<T>) {

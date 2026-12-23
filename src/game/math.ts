@@ -1,4 +1,5 @@
-export type Skill = 'compare' | 'add' | 'subtract'
+export type BasicSkill = 'compare' | 'add' | 'subtract'
+export type Skill = BasicSkill | 'expression'
 export type Difficulty = 'gentle' | 'adaptive' | 'brave'
 export type Help = 0 | 1 | 2
 
@@ -6,12 +7,23 @@ export const spells = {
   compare: { name: 'Знак равновесия', skill: 'Сравнение', power: 12 },
   add: { name: 'Луч суммы', skill: 'Сложение', power: 16 },
   subtract: { name: 'Клинок разности', skill: 'Вычитание', power: 20 },
+  expression: { name: 'Весы истины', skill: 'Сравнение выражений', power: 24 },
 }
 
-export interface Task { skill: Skill; a: number; b: number }
-export interface Attempt extends Task { errors: number; help: Help; solved: boolean; practice: boolean }
+export interface BasicTask { skill: BasicSkill; a: number; b: number }
+export interface ArithmeticTask extends BasicTask { skill: 'add' | 'subtract' }
+export interface ExpressionTask {
+  skill: 'expression'
+  a: number
+  b: number
+  left?: ArithmeticTask
+  right?: ArithmeticTask
+}
+export type Task = BasicTask | ExpressionTask
+export type Attempt = Task & { errors: number; help: Help; solved: boolean; practice: boolean }
 
 export function taskFor(skill: Skill, difficulty: Difficulty, history: Attempt[], previous?: Task): Task {
+  if (skill === 'expression') return expressionFor(difficulty, history, previous)
   const recent = history.filter(record => record.skill === skill).slice(-5)
   const independent = recent.filter(record => record.solved && record.errors === 0 && record.help === 0).length
   const limit = difficulty === 'gentle' ? 5 : difficulty === 'brave' || independent >= 4 ? 10 : 7
@@ -28,8 +40,8 @@ export function taskFor(skill: Skill, difficulty: Difficulty, history: Attempt[]
   // Keep easy arithmetic facts occasional, including subtraction to zero.
   const isSimple = ({ a, b }: Task) => a < 2 || b < 2 || (skill === 'subtract' && a === b)
   const previousTask = previous?.skill === skill ? previous : recent.at(-1)
-  const simple: Task[] = []
-  const standard: Task[] = []
+  const simple: BasicTask[] = []
+  const standard: BasicTask[] = []
   for (let a = 0; a <= limit; a++) {
     const bLimit = skill === 'add' ? limit - a : a
     for (let b = 0; b <= bLimit; b++) {
@@ -44,6 +56,30 @@ export function taskFor(skill: Skill, difficulty: Difficulty, history: Attempt[]
   const previousWasSimple = previousTask && isSimple(previousTask)
   const pool = !previousWasSimple && Math.random() < .12 ? simple : standard
   return pool[roll(pool.length - 1)]
+}
+
+function expressionFor(difficulty: Difficulty, history: Attempt[], previous?: Task): ExpressionTask {
+  const recent = history.filter(record => record.skill === 'expression').slice(-5)
+  const independent = recent.filter(record => record.solved && record.errors === 0 && record.help === 0)
+  const arithmetic = independent.filter(record => record.skill === 'expression' && (record.left || record.right)).length
+  const level = difficulty === 'gentle' ? 0 : difficulty === 'brave' || arithmetic >= 3 ? 2 : independent.length >= 3 ? 1 : 0
+  // Keep earlier comparison tasks in rotation as expression difficulty rises.
+  const mix = Math.random()
+  const complexity = mix < .12 ? 0 : level === 2 && mix < .35 ? 1 : level
+  const last = previous?.skill === 'expression' ? previous : recent.at(-1)
+  const roll = (max: number) => Math.floor(Math.random() * (max + 1))
+  const step = (old?: ArithmeticTask): ArithmeticTask => {
+    const skill = Math.random() < .5 ? 'add' : 'subtract'
+    // The arithmetic uses the already unlocked operations within ten.
+    return taskFor(skill, 'brave', history, old) as ArithmeticTask
+  }
+  const leftSide = Math.random() < .5
+  const left = complexity === 2 || (complexity === 1 && leftSide) ? step(last?.left) : undefined
+  const right = complexity === 2 || (complexity === 1 && !leftSide) ? step(last?.right) : undefined
+  const a = left ? Number(answerFor(left)) : roll(20)
+  let b = right ? Number(answerFor(right)) : roll(20)
+  if (!right && !left && last?.a === a && last.b === b) b = (b + 1) % 21
+  return { skill: 'expression', a, b, left, right }
 }
 
 export function answerFor({ skill, a, b }: Task): string {
