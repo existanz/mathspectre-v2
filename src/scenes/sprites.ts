@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import type { Skill } from '../game/math'
+import type { Skill, Spell } from '../game/math'
 import type { EnemyAppearance } from '../game/world'
 import heroUrl from '../assets/common/characters/hero.png'
 import trainingDummyUrl from '../assets/common/characters/training-dummy.png'
@@ -9,7 +9,12 @@ import enemies3Url from '../assets/level3/characters/enemies.png'
 import enemies4Url from '../assets/level4/characters/enemies.png'
 import spellsUrl from '../assets/common/spells.png'
 
-export type Effect = Skill | 'enemy' | 'shield' | 'impact'
+export type Projectile = Skill | 'compare-upgrade' | 'add-upgrade'
+export type Effect = Projectile | 'enemy' | 'shield' | 'impact'
+
+export function projectileFor({ skill, rank }: Spell): Projectile {
+  return rank === 2 && skill !== 'subtract' ? `${skill}-upgrade` : skill
+}
 
 export interface EnemySheet<T extends string> {
   key: string
@@ -70,11 +75,11 @@ const effectRows: Record<Effect, number> = {
   compare: 0,
   add: 1,
   subtract: 2,
-  enemy: 2,
+  enemy: 7,
   shield: 3,
   impact: 4,
-  expression: 5,
-  add20: 6,
+  'compare-upgrade': 5,
+  'add-upgrade': 6,
 }
 const framesPerRow = 8
 export const trainingDummyKey = 'training-dummy'
@@ -134,8 +139,12 @@ function effectFrame(kind: Effect) {
   return effectRows[kind] * framesPerRow
 }
 
-export function spellIcon(scene: Phaser.Scene, kind: Effect, x: number, y: number) {
-  return scene.add.image(x, y, 'spells', effectFrame(kind))
+export function spellIconFrame(spell: Spell) {
+  return effectFrame(projectileFor(spell))
+}
+
+export function spellIcon(scene: Phaser.Scene, spell: Spell, x: number, y: number) {
+  return scene.add.image(x, y, 'spells', spellIconFrame(spell))
 }
 
 export function spellEffect(scene: Phaser.Scene, kind: Effect, x: number, y: number) {

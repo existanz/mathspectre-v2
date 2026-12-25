@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import bookUrl from '../assets/common/spellbook.png'
-import { spells } from '../game/math'
-import type { Skill } from '../game/math'
+import { skillLabel, spellName } from '../game/math'
+import type { Spell } from '../game/math'
 import { viewWidth, viewHeight } from './art'
 import { spellIcon } from './sprites'
 
@@ -16,7 +16,7 @@ export default class Spellbook extends Phaser.Scene {
     if (!this.textures.exists('spellbook-spread')) this.load.image('spellbook-spread', bookUrl)
   }
 
-  create({ known }: { known: Skill[] }) {
+  create({ known }: { known: Spell[] }) {
     this.add.image(0, 0, 'spellbook-spread').setOrigin(0)
       .setDisplaySize(viewWidth, viewHeight)
     this.ink(211, 105, 'Книга заклинаний', 26).setOrigin(.5)
@@ -28,13 +28,15 @@ export default class Spellbook extends Phaser.Scene {
     const render = () => {
       entries.clear(true, true)
       const visible = known.slice(spread * spellsPerSpread, (spread + 1) * spellsPerSpread)
-      visible.forEach((skill, i) => {
+      visible.forEach((spell, i) => {
+        const { skill } = spell
         const x = i < rowsPerPage ? 211 : 555
         const y = 163 + (i % rowsPerPage) * 55
         const hit = this.hitArea(x, y, 270, 49, () => this.game.events.emit('canvas-action', 'practice:' + skill))
         entries.add(hit)
-        entries.add(spellIcon(this, skill, x - 107, y).setScale(1.45))
-        entries.add(this.ink(x - 79, y, spells[skill].name, 20).setOrigin(0, .5))
+        entries.add(spellIcon(this, spell, x - 107, y).setScale(1.45))
+        entries.add(this.ink(x - 79, y - 9, spellName(spell), 20).setOrigin(0, .5))
+        entries.add(this.ink(x - 79, y + 12, skillLabel(spell), 15).setOrigin(0, .5))
       })
       if (visible.length <= rowsPerPage) {
         entries.add(this.ink(555, 208, 'Выбери заклинание,\nчтобы начать практику.', 20).setOrigin(.5))

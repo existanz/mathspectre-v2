@@ -28,20 +28,14 @@ export default class Quiz extends Phaser.Scene {
     this.submit = undefined
     if (!question) return
 
-    const task = question.currentTask
+    const task = question.task
     const compare = task.skill === 'compare'
     const center = guard ? viewWidth / 2 : 207
     this.drawn.add(this.add.rectangle(14, hudHeight + 10, 740, 341, 0x132122, .96)
       .setOrigin(0).setStrokeStyle(2, 0x566d65))
     if (guard) this.text(center, 91, 'Отрази удар', 24).setOrigin(.5)
-    const progress = question.expressionProgress
-    if (progress) {
-      this.drawn.add(this.add.rectangle(progress.active === 'left' ? 106 : 308, 83, 156, 32, 0x466763))
-      this.text(106, 83, progress.left, 25, progress.active === 'left' ? accent : textColor).setOrigin(.5)
-      this.text(207, 83, '?', 25).setOrigin(.5)
-      this.text(308, 83, progress.right, 25, progress.active === 'right' ? accent : textColor).setOrigin(.5)
-    }
-    this.equation = this.text(center, compare ? 142 : progress ? 121 : 112, '', progress ? 42 : 50, accent).setOrigin(.5)
+    else if (compare && !question.practice) this.text(center, 91, 'Одна попытка', 21).setOrigin(.5)
+    this.equation = this.text(center, compare ? 142 : 112, '', 50, accent).setOrigin(.5)
     if (compare) {
       compareKeys.forEach(({ label, action }, i) => this.key(center + (i - 1) * 112, 262, 102, 96, label, action, 49))
     } else {
@@ -65,7 +59,7 @@ export default class Quiz extends Phaser.Scene {
   }
 
   updateValue(question: Question) {
-    const { a, b, skill } = question.currentTask
+    const { a, b, skill } = question.task
     this.equation?.setText(skill === 'compare' ? `${a}  ?  ${b}` : `${a} ${skill === 'subtract' ? '−' : '+'} ${b} = ${question.value || '?'}`)
     if (this.submit) {
       this.submit.setFillStyle(question.value ? keyColor : 0x253232)
@@ -75,8 +69,8 @@ export default class Quiz extends Phaser.Scene {
   }
 
   private drawComparison(question: Question, motion: boolean) {
-    const { a, b } = question.currentTask
-    const { instruction, result } = comparisonHint(question.currentTask)
+    const { a, b } = question.task
+    const { instruction, result } = comparisonHint(question.task)
     const explain = question.help === 2
     this.text(416, 86, explain ? 'Соедини кружки попарно. Где их больше?' : instruction, 21)
       .setWordWrapWidth(306, true)
@@ -121,8 +115,8 @@ export default class Quiz extends Phaser.Scene {
   }
 
   private drawLargeComparison(question: Question, motion: boolean) {
-    const { a, b } = question.currentTask
-    const { result } = comparisonHint(question.currentTask)
+    const { a, b } = question.task
+    const { result } = comparisonHint(question.task)
     const explain = question.help === 2
     const paired = Math.min(a, b)
     this.text(569, 94, explain ? 'Сопоставь кружки попарно' : 'Где больше кружков?', 21).setOrigin(.5)
@@ -153,9 +147,9 @@ export default class Quiz extends Phaser.Scene {
   }
 
   private drawLine(question: Question, motion: boolean) {
-    const { start, end, direction, instruction, result } = numberLine(question.currentTask)
+    const { start, end, direction, instruction, result } = numberLine(question.task)
     this.text(416, 86, instruction, 22).setWordWrapWidth(306, true)
-    const wide = question.currentTask.skill === 'add20'
+    const wide = question.task.skill === 'add' && question.task.rank === 2
     const first = wide ? Math.min(10, start - 1) : 0
     const last = wide ? 20 : 10
     const x = (n: number) => 423 + (n - first) * 290 / (last - first)

@@ -1,9 +1,8 @@
 import Phaser from 'phaser'
 import { showHealthChange } from './floating-number'
-import type { Skill } from '../game/math'
 import { paintGround } from './art'
 import { enemy, hero, setIdle, spellEffect, trainingDummyKey } from './sprites'
-import type { EnemySheet } from './sprites'
+import type { EnemySheet, Projectile } from './sprites'
 import type { EnemyAppearance, WorldId } from '../game/world'
 
 function paintClearing(scene: Phaser.Scene, biome: WorldId) {
@@ -17,7 +16,7 @@ type CastOutcome = 'hit' | 'miss' | 'blocked'
 
 function castProjectile(
   scene: Phaser.Scene, caster: Phaser.GameObjects.Sprite, target: Phaser.GameObjects.Sprite,
-  kind: Skill | 'enemy', outcome: CastOutcome, impact: () => number, linger: boolean, done: () => void,
+  kind: Projectile | 'enemy', outcome: CastOutcome, impact: () => number, linger: boolean, done: () => void,
 ) {
   const incoming = kind === 'enemy'
   const direction = incoming ? -1 : 1
@@ -90,7 +89,7 @@ export class Arena extends Phaser.Scene {
     return showHealthChange(this, incoming ? this.hero : this.enemy, -damage, motion)
   }
 
-  cast(kind: Skill | 'enemy', outcome: CastOutcome, damage: number, linger: boolean, done: () => void, enemyHp?: number) {
+  cast(kind: Projectile | 'enemy', outcome: CastOutcome, damage: number, linger: boolean, done: () => void, enemyHp?: number) {
     const incoming = kind === 'enemy'
     const caster = incoming ? this.enemy : this.hero
     const target = incoming ? this.hero : this.enemy
@@ -113,13 +112,13 @@ export class Lesson extends Phaser.Scene {
 
   setMotion(motion: boolean) { setIdle(this.hero, motion) }
 
-  demonstrate(skill: Skill, damage: number, motion: boolean, done: () => void) {
+  demonstrate(projectile: Projectile, damage: number, motion: boolean, done: () => void) {
     if (!motion) {
       const duration = showHealthChange(this, this.dummy, -damage, false)
       this.time.delayedCall(duration, done)
       return
     }
-    castProjectile(this, this.hero, this.dummy, skill, 'hit',
+    castProjectile(this, this.hero, this.dummy, projectile, 'hit',
       () => showHealthChange(this, this.dummy, -damage, true), true, done)
   }
 }

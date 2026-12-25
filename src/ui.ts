@@ -1,11 +1,11 @@
 import { playSound } from './scenes/audio'
 import type Phaser from 'phaser'
 import { battleRules } from './game/battle'
-import { spells, spellDamage, taskFor } from './game/math'
-import type { Attempt, Difficulty, Skill } from './game/math'
+import { answerFor, skillLabel, spells, spellDamage, spellName, taskFor } from './game/math'
+import type { Attempt, Difficulty, Skill, Spell } from './game/math'
 import { compareKeys, comparisonHint, helpControl, numberKeys, numberLine, Question } from './game/question'
 import { completed, enterBiome, levelProgress, lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/save'
-import { biomes, isPlayable, neighborBiome, worlds } from './game/world'
+import { biomes, firstBiome, isPlayable, neighborBiome, worlds } from './game/world'
 import type { Enemy, Point, WorldId } from './game/world'
 import type World from './scenes/world'
 import { inventoryFrame } from './scenes/actions'
@@ -18,6 +18,8 @@ import type { TavernArea } from './scenes/tavern'
 import type Hud from './scenes/hud'
 import type Quiz from './scenes/quiz'
 import type { Arena, Lesson } from './scenes/arena'
+import { projectileFor } from './scenes/sprites'
+import type { Projectile } from './scenes/sprites'
 
 type Screen = 'world' | 'battle' | 'tavern' | 'practice' | 'spellbook' | 'worldmap'
 type Phase = 'choose' | 'attack' | 'guard'
@@ -103,7 +105,11 @@ export class GameUI {
   }
 
   private get knownSpells(): Skill[] {
-    return (Object.keys(spells) as Skill[]).filter(skill => this.save.learned.includes(skill))
+    return (Object.keys(spells) as Skill[]).filter(skill => this.save.spellRanks[skill])
+  }
+
+  private spellFor(skill: Skill): Spell {
+    return { skill, rank: this.save.spellRanks[skill] ?? 1 }
   }
 
   private get canToggleBook() {
@@ -243,7 +249,7 @@ export class GameUI {
     this.screen = 'spellbook'
     this.question = undefined
     this.notice = ''
-    this.game.scene.start('Spellbook', { known: this.knownSpells })
+    this.game.scene.start('Spellbook', { known: this.knownSpells.map(skill => this.spellFor(skill)) })
   }
 
   private startPractice(skill: Skill) {
@@ -257,7 +263,8 @@ export class GameUI {
 
   private startQuestion(skill: Skill, phase: Phase) {
     this.phase = phase
-    this.question = new Question(taskFor(skill, this.save.difficulty, this.save.attempts, this.lastQuestion?.task), this.screen === 'practice')
+    const spell: Spell = phase === 'guard' ? { skill, rank: 1 } : this.spellFor(skill)
+    this.question = new Question(taskFor(spell, this.save.difficulty, this.save.attempts, this.lastQuestion?.task), this.screen === 'practice')
     this.lastQuestion = this.question
   }
 
@@ -283,9 +290,9 @@ export class GameUI {
     this.animateCast('enemy', 'hit', () => this.takeHit(), battle.rules.damage)
   }
 
-  private animateCast(kind: Skill | 'enemy', outcome: 'hit' | 'miss' | 'blocked', done: () => void, damage = 0, exiting = false) {
+  private animateCast(kind: Projectile | 'enemy', outcome: 'hit' | 'miss' | 'blocked', done: () => void, damage = 0, exiting = false) {
     const sound = outcome === 'blocked' ? 'shield' : outcome === 'miss' ? 'miss' : kind === 'enemy' ? 'enemy'
-      : kind === 'compare' || kind === 'expression' ? 'compare' : 'addition'
+      : kind === 'compare' || kind === 'compare-upgrade' ? 'compare' : 'addition'
     playSound(this.game, sound, this.save.soundVolume)
     if (!this.game.scene.isActive('Arena')) {
       done()
@@ -340,30 +347,25 @@ export class GameUI {
     const question = this.question
     if (!question || !value) return
     const guard = this.phase === 'guard'
-    const submission = question.submit(value, guard)
-    if (submission.kind === 'retry') {
-      this.notice = question.currentTask.skill === 'compare'
+    const attempt = question.submit(value, guard)
+    if (!attempt) {
+      this.notice = question.task.skill === 'compare'
         ? 'Попробуй ещё раз. Сосчитай кружки.'
         : 'Попробуй ещё раз. Числовая прямая поможет.'
       this.render(true)
       return
     }
-    if (submission.kind === 'next') {
-      this.notice = ''
-      this.render(true)
-      return
-    }
-    const { attempt } = submission
     this.question = undefined
+    const damage = attempt.solved ? spellDamage(attempt, this.save.biome === firstBiome) : 0
     if (this.screen === 'practice') {
       this.store.update(save => save.attempts.push(attempt))
       this.notice = attempt.solved ? 'Верно! Заклинание сработало.' : 'Разберём другой пример. Снова можно открыть подсказку.'
       this.phase = 'choose'
-      if (attempt.solved) playSound(this.game, attempt.skill === 'compare' || attempt.skill === 'expression' ? 'compare' : 'addition', this.save.soundVolume)
       if (attempt.solved) {
+        playSound(this.game, attempt.skill === 'compare' ? 'compare' : 'addition', this.save.soundVolume)
         const lesson = this.game.scene.getScene('Lesson') as Lesson
         this.animating = true
-        lesson.demonstrate(attempt.skill, spellDamage(attempt.skill, attempt.help), this.save.motion, () => {
+        lesson.demonstrate(projectileFor(attempt), damage, this.save.motion, () => {
           this.animating = false
           this.render(true)
         })
@@ -378,18 +380,24 @@ export class GameUI {
       } else this.animateCast('enemy', 'hit', () => this.takeHit(attempt), this.battle!.rules.damage)
     } else {
       const battle = this.battle!
-      const damage = attempt.solved ? spellDamage(attempt.skill, attempt.help) : 0
       battle.hp -= damage
       this.store.update(save => {
         save.attempts.push(attempt)
         if (battle.hp <= 0) win(save, battle.enemy, save.hp)
       })
-      this.animateCast(attempt.skill, attempt.solved ? 'hit' : 'miss', () => {
+      this.animateCast(projectileFor(attempt), attempt.solved ? 'hit' : 'miss', () => {
         if (battle.hp <= 0) {
-          const reward = battle.enemy.boss ? `Открыто заклинание «${spells[this.config.unlock].name}». Здоровье восстановилось. ${isPlayable(neighborBiome(this.save.biome, 1)?.id ?? '') ? 'Проход в следующий биом открыт.' : 'Заклинание доступно в книге.'}` :
-            `${battle.enemy.name} побеждён. Получено монет: ${battle.enemy.reward}.`
+          const spell = this.config.unlock
+          const change = spell.rank === 2 ? 'Улучшено' : 'Открыто'
+          const next = isPlayable(neighborBiome(this.save.biome, 1)?.id ?? '') ? 'Проход в следующий биом открыт.' : 'Заклинание доступно в книге.'
+          const reward = battle.enemy.boss
+            ? `${change} заклинание «${spellName(spell)}». ${skillLabel(spell)}. Здоровье восстановилось. ${next}`
+            : `${battle.enemy.name} побеждён. Получено монет: ${battle.enemy.reward}.`
           this.returnWorld(reward)
-        } else this.prepareEnemyTurn(damage ? '' : 'Заклинание рассеялось.')
+        } else {
+          const correct = attempt.skill === 'compare' ? `${attempt.a} ${answerFor(attempt)} ${attempt.b}. ` : ''
+          this.prepareEnemyTurn(damage ? '' : `${correct}Заклинание рассеялось.`)
+        }
       }, damage)
     }
     this.render(true)
@@ -581,7 +589,7 @@ export class GameUI {
   }
 
   private editNumber(action: string) {
-    if (!this.question || this.question.currentTask.skill === 'compare') return
+    if (!this.question || this.question.task.skill === 'compare') return
     if (action === 'submit') { this.submit(this.question.value); return }
     this.question.value = action === 'erase' ? this.question.value.slice(0, -1) :
       (this.question.value + action.slice(6)).slice(0, 2)
@@ -623,8 +631,8 @@ export class GameUI {
       return
     }
     else if (this.choosingSpell && /^[1-9]$/.test(event.key)) action = this.knownSpells[Number(event.key) - 1]
-    else if (this.question?.currentTask.skill === 'compare' && ['<', '=', '>'].includes(event.key)) action = 'answer:' + event.key
-    else if (this.question && this.question.currentTask.skill !== 'compare') {
+    else if (this.question?.task.skill === 'compare' && ['<', '=', '>'].includes(event.key)) action = 'answer:' + event.key
+    else if (this.question && this.question.task.skill !== 'compare') {
       if (/^[0-9]$/.test(event.key)) action = 'digit:' + event.key
       if (event.key === 'Backspace') action = 'erase'
       if (event.key === 'Enter' && this.question.value &&
@@ -640,10 +648,11 @@ export class GameUI {
     const { battle } = this
     const ordinary = this.config.enemies.filter(enemy => !enemy.boss)
     const defeatedOrdinary = ordinary.filter(enemy => defeated.includes(enemy.id)).length
+    const known = this.knownSpells.map(skill => this.spellFor(skill))
     const hud = this.game.scene.getScene('Hud') as Hud
-    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, known: this.knownSpells, choosingSpell: this.choosingSpell })
+    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, known, choosingSpell: this.choosingSpell })
     const enemySummary = battle ? ` Здоровье противника ${Math.max(0, battle.hp)} из ${battle.rules.hp}.` : ''
-    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${this.knownSpells.length}.` + enemySummary
+    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${known.length}.` + enemySummary
     if (get('hud').textContent !== summary) get('hud').textContent = summary
     this.quiz.show(this.question, this.phase === 'guard', this.save.motion)
     const actions = this.canvasActions()
@@ -655,7 +664,7 @@ export class GameUI {
       motion: this.save.motion, actions, inventory, noticeRevision: this.noticeRevision,
     })
     get('location').textContent = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : this.config.tavern.name) : battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.config.name
-    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spells[this.practiceSkill].name : (this.screen === 'spellbook' || this.screen === 'tavern' || this.screen === 'worldmap') ? '' : `Враги ${defeatedOrdinary} / ${ordinary.length}`
+    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spellName(this.spellFor(this.practiceSkill)) : (this.screen === 'spellbook' || this.screen === 'tavern' || this.screen === 'worldmap') ? '' : `Враги ${defeatedOrdinary} / ${ordinary.length}`
     get('storage').textContent = this.store.available ? 'Прогресс хранится в этом браузере.' : 'Браузер не смог сохранить прогресс. Он доступен до закрытия страницы.'
     const controls = get('controls')
     if (controls.dataset.screen !== this.screen) {
@@ -725,7 +734,7 @@ export class GameUI {
 
   private panelContent(actions: CanvasAction[], inventory?: TavernInventory) {
     const title = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : this.config.tavern.name) : this.battle?.enemy.name ??
-      (this.screen === 'practice' ? spells[this.practiceSkill].name : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.config.name)
+      (this.screen === 'practice' ? spellName(this.spellFor(this.practiceSkill)) : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.config.name)
     const note = this.notice ? `<p role="status">${this.notice}</p>` : ''
     return `<h2 tabindex="-1">${title}</h2>${note}
       ${this.screen === 'tavern' ? tavernObjects(this.tavernArea).map(object =>
@@ -735,26 +744,30 @@ export class GameUI {
             button(action!.id, action!.label, action!.disabled)).join('')}
         </div>`).join('') + button('close-inventory', 'Закрыть инвентарь') : ''}
       ${this.choosingSpell ? `<div class="keyboard-spells" aria-label="Заклинания">
-        ${this.knownSpells.map(skill => button(skill, spells[skill].name + ' · ' + spells[skill].skill)).join('')}
+        ${this.knownSpells.map(skill => this.spellButton(skill, skill)).join('')}
       </div>` : ''}
       ${this.question ? this.questionContent() : ''}
-      ${this.screen === 'spellbook' ? this.knownSpells.map(skill =>
-        button('practice:' + skill, spells[skill].name)).join('') : ''}
+      ${this.screen === 'spellbook' ? this.knownSpells.map(skill => this.spellButton('practice:' + skill, skill)).join('') : ''}
       ${this.screen === 'worldmap' ? biomes.map(biome => button('travel:' + biome.id, biome.name)).join('') : ''}
       ${this.screen === 'world' || this.screen === 'tavern' ? button('spellbook', 'Книга заклинаний') : ''}
       ${actions.map(action => button(action.id, action.label, action.disabled)).join('')}
       ${this.canDrinkHere ? button('heal', 'Выпить зелье') : ''}`
   }
 
+  private spellButton(action: string, skill: Skill) {
+    const spell = this.spellFor(skill)
+    return button(action, `${spellName(spell)} · ${skillLabel(spell)}`)
+  }
+
   private questionContent() {
-    const { currentTask: task, expressionProgress, help, value } = this.question!
+    const { task, practice, help, value } = this.question!
     const guard = this.phase === 'guard'
     const compare = task.skill === 'compare'
     const hint = compare ? comparisonHint(task) : numberLine(task)
     const helper = helpControl(help, task.skill)
     const escape = (text: string) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;')
     return `<div class="keyboard-quiz" aria-label="Задание">
-      ${expressionProgress ? `<p>${expressionProgress.left} ? ${expressionProgress.right}. Вычисли ${expressionProgress.active === 'left' ? 'левую' : 'правую'} часть.</p>` : ''}
+      ${compare && !guard && !practice ? '<p>Одна попытка.</p>' : ''}
       <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} ${task.skill === 'subtract' ? '−' : '+'} ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
       ${(compare ? compareKeys : numberKeys).map(key =>
         button(escape(key.action), escape('accessible' in key && typeof key.accessible === 'string' ? key.accessible : key.label), key.action === 'submit' && !value)
@@ -788,12 +801,15 @@ export class GameUI {
   }
 
   private statsContent() {
+    const skills: (Skill | 'expression')[] = Object.keys(spells) as Skill[]
+    if (this.save.attempts.some(attempt => attempt.skill === 'expression')) skills.push('expression')
     return `<p>Самостоятельное решение — верный ответ с первой попытки без подсказки.</p>
-      <div class="stats">${(Object.keys(spells) as Skill[]).map(skill => {
+      <div class="stats">${skills.map(skill => {
         const attempts = this.save.attempts.filter(attempt => attempt.skill === skill)
         const independent = attempts.filter(attempt => attempt.solved && !attempt.errors && !attempt.help).length
         const stars = attempts.reduce((total, attempt) => total + (attempt.solved ? 3 - attempt.help : 0), 0)
-        return `<div><h3>${spells[skill].skill}</h3><p>Самостоятельно · ${independent} из ${attempts.length}</p><p>Звёзды · ${stars}</p></div>`
+        const title = skill === 'expression' ? 'Прошлая практика выражений' : spells[skill].skill
+        return `<div><h3>${title}</h3><p>Самостоятельно · ${independent} из ${attempts.length}</p><p>Звёзды · ${stars}</p></div>`
       }).join('')}</div><div class="tavern-safe">${button('export', 'Экспорт JSON')}${button('reset', 'Сбросить статистику', !this.save.attempts.length)}</div>`
   }
 

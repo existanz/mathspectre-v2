@@ -1,4 +1,5 @@
-import type { Attempt, Difficulty, Skill } from './math'
+import { spells } from './math'
+import type { Difficulty, RecordedAttempt, Skill, Spell, SpellRanks } from './math'
 import { firstBiome, isPlayable, worlds } from './world'
 import type { Enemy, WorldId } from './world'
 
@@ -16,29 +17,34 @@ export interface LevelProgress {
 }
 
 export interface Save {
-  version: 2
+  version: 3
   biome: WorldId
   visited: WorldId[]
   levels: Partial<Record<WorldId, LevelProgress>>
-  learned: Skill[]
+  spellRanks: SpellRanks
   hp: number
   bag: Bag
   safe: Bag
   difficulty: Difficulty
   motion: boolean
   soundVolume: number
-  attempts: Attempt[]
+  attempts: RecordedAttempt[]
 }
 
-type LegacySave = Omit<Save, 'version' | 'biome' | 'visited' | 'levels' | 'learned'> & LevelProgress & {
+type LegacySave = Omit<Save, 'version' | 'biome' | 'visited' | 'levels' | 'spellRanks'> & LevelProgress & {
   version: 1
   addition: boolean
+}
+
+type VersionTwoSave = Omit<Save, 'version' | 'spellRanks'> & {
+  version: 2
+  learned: RecordedAttempt['skill'][]
 }
 
 const emptyBag = (): Bag => ({ coins: 0, potions: 0 })
 const emptyLevel = (): LevelProgress => ({ stolen: {}, defeated: [], roomRented: false, checkpoint: null })
 const fresh = (): Save => ({
-  version: 2, biome: firstBiome, visited: [firstBiome], levels: { [firstBiome]: emptyLevel() }, learned: ['compare'],
+  version: 3, biome: firstBiome, visited: [firstBiome], levels: { [firstBiome]: emptyLevel() }, spellRanks: { compare: 1 },
   hp: maxHealth, bag: { coins: 3, potions: 1 }, safe: emptyBag(),
   difficulty: 'adaptive', soundVolume: .35, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, attempts: [],
 })
@@ -65,11 +71,14 @@ export class SaveStore {
     try {
       const raw = localStorage.getItem(key)
       if (raw) {
-        const saved = JSON.parse(raw) as Save | LegacySave
+        const saved = JSON.parse(raw) as Save | VersionTwoSave | LegacySave
         if (saved?.version === 1) {
           this.state = migrate(saved)
           this.persist()
-        } else if (saved?.version === 2) this.state = restore(saved)
+        } else if (saved?.version === 2) {
+          this.state = migrateVersionTwo(saved)
+          this.persist()
+        } else if (saved?.version === 3) this.state = restore(saved)
       }
     } catch { this.available = false }
   }
@@ -113,17 +122,26 @@ function restoreLevel(saved: Partial<LevelProgress>): LevelProgress {
 function restore(saved: Save): Save {
   const defaults = fresh()
   const biome = isPlayable(saved.biome) ? saved.biome : firstBiome
+  const spellRanks = defaults.spellRanks
+  for (const skill of Object.keys(spells) as Skill[]) {
+    const rank = saved.spellRanks?.[skill]
+    if (rank === 1 || rank === 2) spellRanks[skill] = rank
+  }
   const levels: Save['levels'] = {}
   for (const id of Object.keys(worlds).filter(isPlayable)) {
-    if (saved.levels?.[id]) levels[id] = restoreLevel(saved.levels[id])
+    const savedLevel = saved.levels?.[id]
+    if (!savedLevel) continue
+    const level = restoreLevel(savedLevel)
+    levels[id] = level
+    const world = worlds[id]
+    if (world.enemies.some(enemy => enemy.boss && level.defeated.includes(enemy.id))) grantSpell(spellRanks, world.unlock)
   }
   levels[biome] ??= emptyLevel()
   const visited = Array.isArray(saved.visited) ? saved.visited.filter(isPlayable) : []
   if (!visited.includes(firstBiome)) visited.unshift(firstBiome)
   if (!visited.includes(biome)) visited.push(biome)
   return {
-    ...defaults, ...saved, biome, levels, visited,
-    learned: Array.isArray(saved.learned) ? Array.from(new Set<Skill>(['compare', ...saved.learned])) : ['compare'],
+    ...defaults, ...saved, biome, levels, visited, spellRanks,
     hp: Number.isFinite(saved.hp) ? Math.min(maxHealth, Math.max(1, saved.hp)) : maxHealth,
     soundVolume: Number.isFinite(saved.soundVolume) ? Math.min(1, Math.max(0, saved.soundVolume)) : defaults.soundVolume,
     bag: saved.bag ?? defaults.bag,
@@ -135,13 +153,29 @@ function restore(saved: Save): Save {
 function migrate(saved: LegacySave): Save {
   const { hp, bag, safe, difficulty, motion, soundVolume, attempts } = saved
   const forest = restoreLevel(saved)
-  const learned: Skill[] = ['compare']
-  if (saved.addition) learned.push('add')
-  if (forest.defeated.includes('guardian')) learned.push('subtract')
+  const spellRanks: SpellRanks = { compare: 1 }
+  if (saved.addition) spellRanks.add = 1
   return restore({
-    ...fresh(), hp, bag, safe, difficulty, motion, soundVolume, attempts, learned,
+    ...fresh(), hp, bag, safe, difficulty, motion, soundVolume, attempts, spellRanks,
     levels: { winter: emptyLevel(), forest },
   })
+}
+
+function migrateVersionTwo({ learned, ...saved }: VersionTwoSave): Save {
+  const spellRanks: SpellRanks = { compare: 1 }
+  if (Array.isArray(learned)) {
+    if (learned.includes('add')) spellRanks.add = 1
+    if (learned.includes('subtract')) spellRanks.subtract = 1
+    if (learned.includes('expression')) spellRanks.compare = 2
+    if (learned.includes('add20')) spellRanks.add = 2
+  }
+  const attempts = Array.isArray(saved.attempts) ? saved.attempts.map<RecordedAttempt>(attempt =>
+    attempt.skill === 'add20' ? { ...attempt, skill: 'add', rank: 2 } : attempt) : []
+  return restore({ ...saved, version: 3, spellRanks, attempts })
+}
+
+function grantSpell(ranks: SpellRanks, { skill, rank }: Spell) {
+  if ((ranks[skill] ?? 0) < rank) ranks[skill] = rank
 }
 
 export function win(save: Save, enemy: Enemy, hp: number) {
@@ -156,8 +190,7 @@ export function win(save: Save, enemy: Enemy, hp: number) {
     save.bag.potions += loot.potions
     delete level.stolen[enemy.id]
   }
-  const skill = worlds[save.biome].unlock
-  if (enemy.boss && !save.learned.includes(skill)) save.learned.push(skill)
+  if (enemy.boss) grantSpell(save.spellRanks, worlds[save.biome].unlock)
 }
 
 export function lose(save: Save, enemy: Enemy) {

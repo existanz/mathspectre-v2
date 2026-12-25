@@ -1,7 +1,7 @@
-import type { Attempt, Difficulty } from './math'
+import type { Difficulty, RecordedAttempt } from './math'
 import type { Enemy } from './world'
 
-export function battleRules(enemy: Enemy, difficulty: Difficulty, attempts: Attempt[]) {
+export function battleRules(enemy: Enemy, difficulty: Difficulty, attempts: RecordedAttempt[]) {
   const recent = attempts.filter(attempt => !attempt.practice).slice(-5)
   const confident = recent.filter(attempt => attempt.solved && attempt.help === 0).length >= 4
   const enemyStarts = difficulty === 'brave' || (difficulty === 'adaptive' && confident && !!enemy.boss)

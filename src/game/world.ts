@@ -23,7 +23,7 @@ import forestBartender from '../assets/level2/tavern/bartender.png'
 import jungleBartender from '../assets/level3/tavern/bartender.png'
 import beachBartender from '../assets/level4/tavern/bartender.png'
 import { enemies1, enemies2, enemies3, enemies4 } from '../scenes/sprites'
-import type { Skill } from './math'
+import type { Spell } from './math'
 
 export type Point = { x: number; y: number }
 type MapData = typeof forestMapData
@@ -173,7 +173,7 @@ export interface WorldConfig {
   enemySheet: typeof enemies1
   enemies: readonly Enemy[]
   tavern: { exterior: string; bar: string; room: string; bartender: string; name: string }
-  unlock: Skill
+  unlock: Spell
   groundOrigin: Point
 }
 
@@ -182,25 +182,25 @@ export const worlds = {
     name: 'Снежная долина', map: winterMap, tiles: winterTiles,
     enemySheet: enemies1, enemies: winterEnemies,
     tavern: { exterior: winterExterior, bar: winterBar, room: winterRoom, bartender: winterBartender, name: 'Снежный очаг' },
-    unlock: 'add', groundOrigin: { x: 5, y: 25 },
+    unlock: { skill: 'add', rank: 1 }, groundOrigin: { x: 5, y: 25 },
   },
   forest: {
     name: 'Лесная роща', map: forestMap, tiles: forestTiles,
     enemySheet: enemies2, enemies: forestEnemies,
     tavern: { exterior: forestExterior, bar: forestBar, room: forestRoom, bartender: forestBartender, name: 'Лесная таверна' },
-    unlock: 'subtract', groundOrigin: { x: 16, y: 25 },
+    unlock: { skill: 'subtract', rank: 1 }, groundOrigin: { x: 16, y: 25 },
   },
   jungle: {
     name: 'Изумрудные джунгли', map: jungleMap, tiles: jungleTiles,
     enemySheet: enemies3, enemies: jungleEnemies,
     tavern: { exterior: jungleExterior, bar: jungleBar, room: jungleRoom, bartender: jungleBartender, name: 'Пальмовый приют' },
-    unlock: 'expression', groundOrigin: { x: 15, y: 25 },
+    unlock: { skill: 'compare', rank: 2 }, groundOrigin: { x: 15, y: 25 },
   },
   beach: {
     name: 'Лазурный берег', map: beachMap, tiles: beachTiles,
     enemySheet: enemies4, enemies: beachEnemies,
     tavern: { exterior: beachExterior, bar: beachBar, room: beachRoom, bartender: beachBartender, name: 'Морской фонарь' },
-    unlock: 'add20', groundOrigin: { x: 13, y: 25 },
+    unlock: { skill: 'add', rank: 2 }, groundOrigin: { x: 13, y: 25 },
   },
 } satisfies Partial<Record<BiomeId, WorldConfig>>
 

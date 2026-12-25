@@ -1,16 +1,24 @@
 import Phaser from 'phaser'
 import iconsUrl from '../assets/common/hud-icons.png'
-import type { Skill } from '../game/math'
+import type { Skill, Spell } from '../game/math'
 import { maxHealth } from '../game/save'
-import { spellIcon } from './sprites'
+import { spellIcon, spellIconFrame } from './sprites'
 import { viewWidth } from './art'
 
 interface HudState {
   hp: number
   coins: number
   potions: number
-  known: Skill[]
+  known: Spell[]
   choosingSpell: boolean
+}
+
+interface SpellChoice {
+  container: Phaser.GameObjects.Container
+  background: Phaser.GameObjects.Rectangle
+  icon: Phaser.GameObjects.Image
+  shortcut: Phaser.GameObjects.Text
+  rank: Phaser.GameObjects.Text
 }
 
 export const hudHeight = 52
@@ -38,7 +46,7 @@ export default class Hud extends Phaser.Scene {
   private healthFill?: Phaser.GameObjects.Rectangle
   private bookButton?: Phaser.GameObjects.Rectangle
   private potionButton?: Phaser.GameObjects.Rectangle
-  private choices = new Map<Skill, Phaser.GameObjects.Container>()
+  private choices = new Map<Skill, SpellChoice>()
 
   constructor() { super('Hud') }
 
@@ -80,16 +88,24 @@ export default class Hud extends Phaser.Scene {
   private refresh() {
     if (!this.healthFill) return
     const state = this.state
-    if (state?.choosingSpell) state.known.forEach((skill, i) => {
-      if (!this.choices.has(skill)) this.choices.set(skill, this.spellButton(skill, i, String(i + 1)))
-    })
-    for (const [skill, choice] of this.choices) {
-      const shown = !!state?.choosingSpell && state.known.includes(skill)
-      choice.setVisible(shown)
-      const background = choice.first as Phaser.GameObjects.Rectangle
+    const known = state?.choosingSpell ? state.known : []
+    for (const spell of known) {
+      if (!this.choices.has(spell.skill)) this.choices.set(spell.skill, this.spellButton(spell))
+    }
+    for (const [skill, { container, background, icon, shortcut, rank }] of this.choices) {
+      const slot = known.findIndex(spell => spell.skill === skill)
+      const spell = known[slot]
+      container.setVisible(!!spell)
       background.setFillStyle(0x263936, 0)
-      if (shown) background.setInteractive({ useHandCursor: true })
-      else background.disableInteractive()
+      if (!spell) {
+        background.disableInteractive()
+        continue
+      }
+      container.setX(spellLeft + spellSize / 2 + slot * (spellSize + spellGap))
+      background.setInteractive({ useHandCursor: true })
+      icon.setFrame(spellIconFrame(spell))
+      shortcut.setText(String(slot + 1))
+      rank.setVisible(spell.rank === 2)
     }
     if (!state) return
     const labels = [String(state.hp), String(state.coins), String(state.potions), String(state.known.length)]
@@ -117,17 +133,18 @@ export default class Hud extends Phaser.Scene {
     })
   }
 
-  private spellButton(skill: Skill, slot: number, shortcut: string) {
-    const x = spellLeft + spellSize / 2 + slot * (spellSize + spellGap)
+  private spellButton(spell: Spell): SpellChoice {
     const y = hudHeight + 8 + spellSize / 2
     const background = this.add.rectangle(0, 0, spellSize, spellSize, 0x263936, 0)
       .setStrokeStyle(2, 0xc3ac77)
-    const icon = spellIcon(this, skill, 0, -5).setScale(2.5)
-    const key = this.text(26, 19, shortcut, 21, '#ffdfac').setOrigin(.5)
+    const icon = spellIcon(this, spell, 0, -3).setScale(2.5)
+    const shortcut = this.text(34, -34, '', 18, '#ffdfac').setOrigin(.5).setStroke('#10191a', 3)
+    const rank = this.text(-41, 39, 'ур. 2', 14, '#bce9e3').setOrigin(0, .5).setStroke('#10191a', 3)
     background.on('pointerover', () => background.setFillStyle(0x3e5852, .22))
     background.on('pointerout', () => background.setFillStyle(0x263936, 0))
-    background.on('pointerdown', () => this.game.events.emit('spell-selected', skill))
-    return this.add.container(x, y, [background, icon, key]).setVisible(false)
+    background.on('pointerdown', () => this.game.events.emit('spell-selected', spell.skill))
+    const container = this.add.container(0, y, [background, icon, shortcut, rank]).setVisible(false)
+    return { container, background, icon, shortcut, rank }
   }
 
   private text(x: number, y: number, value: string, size: number, color: string) {
