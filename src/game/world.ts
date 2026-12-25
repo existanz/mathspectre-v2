@@ -1,22 +1,28 @@
 import winterMapData from '../assets/level1/map.json'
 import forestMapData from '../assets/level2/map.json'
 import jungleMapData from '../assets/level3/map.json'
+import beachMapData from '../assets/level4/map.json'
 import winterTiles from '../assets/level1/tiles.png'
 import forestTiles from '../assets/level2/tiles.png'
 import jungleTiles from '../assets/level3/tiles.png'
+import beachTiles from '../assets/level4/tiles.png'
 import winterExterior from '../assets/level1/tavern/exterior.png'
 import forestExterior from '../assets/level2/tavern/exterior.png'
 import jungleExterior from '../assets/level3/tavern/exterior.png'
+import beachExterior from '../assets/level4/tavern/exterior.png'
 import winterBar from '../assets/level1/tavern/bar.png'
 import forestBar from '../assets/level2/tavern/bar.png'
 import jungleBar from '../assets/level3/tavern/bar.png'
+import beachBar from '../assets/level4/tavern/bar.png'
 import winterRoom from '../assets/level1/tavern/room.png'
 import forestRoom from '../assets/level2/tavern/room.png'
 import jungleRoom from '../assets/level3/tavern/room.png'
+import beachRoom from '../assets/level4/tavern/room.png'
 import winterBartender from '../assets/level1/tavern/bartender.png'
 import forestBartender from '../assets/level2/tavern/bartender.png'
 import jungleBartender from '../assets/level3/tavern/bartender.png'
-import { enemies1, enemies2, enemies3 } from '../scenes/sprites'
+import beachBartender from '../assets/level4/tavern/bartender.png'
+import { enemies1, enemies2, enemies3, enemies4 } from '../scenes/sprites'
 import type { Skill } from './math'
 
 export type Point = { x: number; y: number }
@@ -101,7 +107,7 @@ class WorldMap {
 }
 
 export type EnemyAppearance = 'moss' | 'root' | 'shade' | 'guardian' | 'snowling' | 'frost-imp' | 'ice-spirit' | 'ice-guardian' |
-  'chameleon' | 'vine' | 'orchid' | 'jungle-guardian'
+  'chameleon' | 'vine' | 'orchid' | 'jungle-guardian' | 'crab' | 'hermit' | 'tide' | 'crab-guardian'
 
 export interface Enemy extends Point {
   id: string
@@ -116,6 +122,7 @@ export interface Enemy extends Point {
 const forestMap = new WorldMap(forestMapData)
 const winterMap = new WorldMap(winterMapData)
 const jungleMap = new WorldMap(jungleMapData)
+const beachMap = new WorldMap(beachMapData)
 const forestEnemies: readonly Enemy[] = [
   { id: 'moss', appearance: 'moss', name: 'Моховик', ...forestMap.location('moss'), hp: 18, damage: 3, reward: 4 },
   { id: 'root', appearance: 'root', name: 'Корешок', ...forestMap.location('root'), hp: 24, damage: 4, reward: 5 },
@@ -147,6 +154,18 @@ const jungleEnemies: readonly Enemy[] = [
   { id: 'guardian', appearance: 'jungle-guardian', name: 'Хранитель храма', ...jungleMap.location('guardian'), hp: 48, damage: 6, reward: 5, boss: true },
 ]
 
+const beachEnemies: readonly Enemy[] = [
+  { id: 'crab', appearance: 'crab', name: 'Песчаный краб', ...beachMap.location('crab'), hp: 32, damage: 4, reward: 7 },
+  { id: 'hermit', appearance: 'hermit', name: 'Рак-отшельник', ...beachMap.location('hermit'), hp: 36, damage: 5, reward: 8 },
+  { id: 'tide', appearance: 'tide', name: 'Дух прилива', ...beachMap.location('tide'), hp: 36, damage: 5, reward: 8 },
+  { id: 'crab-pier', appearance: 'crab', name: 'Страж причала', ...beachMap.location('crab-pier'), hp: 38, damage: 5, reward: 8 },
+  { id: 'hermit-north', appearance: 'hermit', name: 'Коралловый отшельник', ...beachMap.location('hermit-north'), hp: 38, damage: 5, reward: 8 },
+  { id: 'tide-west', appearance: 'tide', name: 'Брызговик', ...beachMap.location('tide-west'), hp: 40, damage: 5, reward: 9 },
+  { id: 'crab-dunes', appearance: 'crab', name: 'Краб из дюн', ...beachMap.location('crab-dunes'), hp: 40, damage: 5, reward: 9 },
+  { id: 'tide-gate', appearance: 'tide', name: 'Страж отмели', ...beachMap.location('tide-gate'), hp: 42, damage: 6, reward: 10 },
+  { id: 'guardian', appearance: 'crab-guardian', name: 'Коралловый король', ...beachMap.location('guardian'), hp: 56, damage: 6, reward: 7, boss: true },
+]
+
 export interface WorldConfig {
   name: string
   map: WorldMap
@@ -176,6 +195,12 @@ export const worlds = {
     enemySheet: enemies3, enemies: jungleEnemies,
     tavern: { exterior: jungleExterior, bar: jungleBar, room: jungleRoom, bartender: jungleBartender, name: 'Пальмовый приют' },
     unlock: 'expression', groundOrigin: { x: 15, y: 25 },
+  },
+  beach: {
+    name: 'Лазурный берег', map: beachMap, tiles: beachTiles,
+    enemySheet: enemies4, enemies: beachEnemies,
+    tavern: { exterior: beachExterior, bar: beachBar, room: beachRoom, bartender: beachBartender, name: 'Морской фонарь' },
+    unlock: 'add20', groundOrigin: { x: 13, y: 25 },
   },
 } satisfies Partial<Record<BiomeId, WorldConfig>>
 

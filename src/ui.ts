@@ -284,7 +284,8 @@ export class GameUI {
   }
 
   private animateCast(kind: Skill | 'enemy', outcome: 'hit' | 'miss' | 'blocked', done: () => void, damage = 0, exiting = false) {
-    const sound = outcome === 'blocked' ? 'shield' : outcome === 'miss' ? 'miss' : kind === 'add' || kind === 'subtract' ? 'addition' : kind === 'expression' ? 'compare' : kind
+    const sound = outcome === 'blocked' ? 'shield' : outcome === 'miss' ? 'miss' : kind === 'enemy' ? 'enemy'
+      : kind === 'compare' || kind === 'expression' ? 'compare' : 'addition'
     playSound(this.game, sound, this.save.soundVolume)
     if (!this.game.scene.isActive('Arena')) {
       done()
@@ -754,7 +755,7 @@ export class GameUI {
     const escape = (text: string) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;')
     return `<div class="keyboard-quiz" aria-label="Задание">
       ${expressionProgress ? `<p>${expressionProgress.left} ? ${expressionProgress.right}. Вычисли ${expressionProgress.active === 'left' ? 'левую' : 'правую'} часть.</p>` : ''}
-      <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} ${task.skill === 'add' ? '+' : '−'} ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
+      <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} ${task.skill === 'subtract' ? '−' : '+'} ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
       ${(compare ? compareKeys : numberKeys).map(key =>
         button(escape(key.action), escape('accessible' in key && typeof key.accessible === 'string' ? key.accessible : key.label), key.action === 'submit' && !value)
       ).join('')}

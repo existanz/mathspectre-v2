@@ -66,7 +66,7 @@ export default class Quiz extends Phaser.Scene {
 
   updateValue(question: Question) {
     const { a, b, skill } = question.currentTask
-    this.equation?.setText(skill === 'compare' ? `${a}  ?  ${b}` : `${a} ${skill === 'add' ? '+' : '−'} ${b} = ${question.value || '?'}`)
+    this.equation?.setText(skill === 'compare' ? `${a}  ?  ${b}` : `${a} ${skill === 'subtract' ? '−' : '+'} ${b} = ${question.value || '?'}`)
     if (this.submit) {
       this.submit.setFillStyle(question.value ? keyColor : 0x253232)
       if (question.value) this.submit.setInteractive({ useHandCursor: true })
@@ -155,13 +155,18 @@ export default class Quiz extends Phaser.Scene {
   private drawLine(question: Question, motion: boolean) {
     const { start, end, direction, instruction, result } = numberLine(question.currentTask)
     this.text(416, 86, instruction, 22).setWordWrapWidth(306, true)
-    const x = (n: number) => 423 + n * 29
+    const wide = question.currentTask.skill === 'add20'
+    const first = wide ? Math.min(10, start - 1) : 0
+    const last = wide ? 20 : 10
+    const x = (n: number) => 423 + (n - first) * 290 / (last - first)
     const y = 218
-    this.drawn?.add(this.add.rectangle(x(5), y, x(10) - x(0), 3, 0x91a69e))
-    for (let i = 0; i <= 10; i++) {
-      const dot = this.add.circle(x(i), y, i === start ? 7 : 4, i === start ? 0xb9e8ff : 0x91a69e)
+    this.drawn?.add(this.add.rectangle((x(first) + x(last)) / 2, y, 290, 3, 0x91a69e))
+    for (let i = first; i <= last; i++) {
+      const ten = wide && i === 10
+      const dot = this.add.circle(x(i), y, i === start ? 7 : ten ? 5 : 4,
+        i === start ? 0xb9e8ff : ten ? 0xf2ce89 : 0x91a69e)
       this.drawn?.add(dot)
-      this.text(x(i), y + 23, String(i), 19).setOrigin(.5)
+      this.text(x(i), y + 23, String(i), wide ? 16 : 19, ten ? accent : textColor).setOrigin(.5)
     }
 
     if (question.help !== 2) return

@@ -66,7 +66,7 @@ export class Question {
 }
 
 export function numberLine({ a, b, skill }: Task) {
-  const direction = skill === 'add' ? 1 : -1
+  const direction = skill === 'subtract' ? -1 : 1
   const end = a + direction * b
   const steps = b === 1 ? 'шаг' : b >= 2 && b <= 4 ? 'шага' : 'шагов'
   const instruction = `Начни с ${a}. Сделай ${b} ${steps} ${direction === 1 ? 'вправо' : 'влево'}.`

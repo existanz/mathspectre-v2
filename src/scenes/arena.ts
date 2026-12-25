@@ -9,7 +9,7 @@ import type { EnemyAppearance, WorldId } from '../game/world'
 function paintClearing(scene: Phaser.Scene, biome: WorldId) {
   paintGround(scene, biome)
   scene.add.rectangle(384, 208, 768, 416, 0x0d1524, .45)
-  scene.add.ellipse(384, 264, 480, 128, 0x8f9b72, .29)
+  scene.add.ellipse(384, 264, 480, 128, biome === 'beach' ? 0xe1bd84 : 0x8f9b72, .29)
 }
 
 const enemyBarWidth = 94

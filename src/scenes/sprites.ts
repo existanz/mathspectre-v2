@@ -1,13 +1,15 @@
 import type Phaser from 'phaser'
+import type { Skill } from '../game/math'
 import type { EnemyAppearance } from '../game/world'
 import heroUrl from '../assets/common/characters/hero.png'
 import trainingDummyUrl from '../assets/common/characters/training-dummy.png'
 import enemies1Url from '../assets/level1/characters/enemies.png'
 import enemies2Url from '../assets/level2/characters/enemies.png'
 import enemies3Url from '../assets/level3/characters/enemies.png'
+import enemies4Url from '../assets/level4/characters/enemies.png'
 import spellsUrl from '../assets/common/spells.png'
 
-export type Effect = 'compare' | 'add' | 'subtract' | 'expression' | 'enemy' | 'shield' | 'impact'
+export type Effect = Skill | 'enemy' | 'shield' | 'impact'
 
 export interface EnemySheet<T extends string> {
   key: string
@@ -52,6 +54,18 @@ export const enemies3: EnemySheet<EnemyAppearance> = {
   ],
 }
 
+export const enemies4: EnemySheet<EnemyAppearance> = {
+  key: 'enemies4',
+  url: enemies4Url,
+  frameSize: 64,
+  rows: [
+    { id: 'crab', idleFrameRate: 4 },
+    { id: 'hermit', idleFrameRate: 3 },
+    { id: 'tide', idleFrameRate: 5 },
+    { id: 'crab-guardian', idleFrameRate: 3 },
+  ],
+}
+
 const effectRows: Record<Effect, number> = {
   compare: 0,
   add: 1,
@@ -60,6 +74,7 @@ const effectRows: Record<Effect, number> = {
   shield: 3,
   impact: 4,
   expression: 5,
+  add20: 6,
 }
 const framesPerRow = 8
 export const trainingDummyKey = 'training-dummy'

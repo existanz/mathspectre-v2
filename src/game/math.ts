@@ -1,4 +1,4 @@
-export type BasicSkill = 'compare' | 'add' | 'subtract'
+export type BasicSkill = 'compare' | 'add' | 'subtract' | 'add20'
 export type Skill = BasicSkill | 'expression'
 export type Difficulty = 'gentle' | 'adaptive' | 'brave'
 export type Help = 0 | 1 | 2
@@ -8,6 +8,7 @@ export const spells = {
   add: { name: 'Луч суммы', skill: 'Сложение', power: 16 },
   subtract: { name: 'Клинок разности', skill: 'Вычитание', power: 20 },
   expression: { name: 'Весы истины', skill: 'Сравнение выражений', power: 24 },
+  add20: { name: 'Прилив суммы', skill: 'Сложение до 20', power: 28 },
 }
 
 export interface BasicTask { skill: BasicSkill; a: number; b: number }
@@ -26,7 +27,10 @@ export function taskFor(skill: Skill, difficulty: Difficulty, history: Attempt[]
   if (skill === 'expression') return expressionFor(difficulty, history, previous)
   const recent = history.filter(record => record.skill === skill).slice(-5)
   const independent = recent.filter(record => record.solved && record.errors === 0 && record.help === 0).length
-  const limit = difficulty === 'gentle' ? 5 : difficulty === 'brave' || independent >= 4 ? 10 : 7
+  const advanced = difficulty === 'brave' || (difficulty === 'adaptive' && independent >= 4)
+  const wideAddition = skill === 'add20'
+  const limit = wideAddition ? (difficulty === 'gentle' ? 15 : advanced ? 20 : 17)
+    : difficulty === 'gentle' ? 5 : advanced ? 10 : 7
   const roll = (max: number) => Math.floor(Math.random() * (max + 1))
   if (skill === 'compare') {
     const a = roll(limit)
@@ -42,9 +46,13 @@ export function taskFor(skill: Skill, difficulty: Difficulty, history: Attempt[]
   const previousTask = previous?.skill === skill ? previous : recent.at(-1)
   const simple: BasicTask[] = []
   const standard: BasicTask[] = []
-  for (let a = 0; a <= limit; a++) {
-    const bLimit = skill === 'add' ? limit - a : a
-    for (let b = 0; b <= bLimit; b++) {
+  // Start the new addition spell on the second ten, then include crossings.
+  const first = wideAddition && !advanced ? 10 : 0
+  for (let a = first; a <= limit; a++) {
+    const bLimit = skill === 'subtract' ? a : limit - a
+    const minB = wideAddition ? Math.max(0, 11 - a) : 0
+    const maxB = wideAddition ? Math.min(a, bLimit) : bLimit
+    for (let b = minB; b <= maxB; b++) {
       if (a === 0 && b === 0) continue
       if (a === previousTask?.a && b === previousTask.b) continue
       const task = { skill, a, b }
@@ -83,7 +91,7 @@ function expressionFor(difficulty: Difficulty, history: Attempt[], previous?: Ta
 }
 
 export function answerFor({ skill, a, b }: Task): string {
-  if (skill === 'add') return String(a + b)
+  if (skill === 'add' || skill === 'add20') return String(a + b)
   if (skill === 'subtract') return String(a - b)
   if (a === b) return '='
   return a < b ? '<' : '>'
