@@ -2,27 +2,33 @@ import winterMapData from '../assets/level1/map.json'
 import forestMapData from '../assets/level2/map.json'
 import jungleMapData from '../assets/level3/map.json'
 import beachMapData from '../assets/level4/map.json'
+import desertMapData from '../assets/level5/map.json'
 import winterTiles from '../assets/level1/tiles.png'
 import forestTiles from '../assets/level2/tiles.png'
 import jungleTiles from '../assets/level3/tiles.png'
 import beachTiles from '../assets/level4/tiles.png'
+import desertTiles from '../assets/level5/tiles.png'
 import winterExterior from '../assets/level1/tavern/exterior.png'
 import forestExterior from '../assets/level2/tavern/exterior.png'
 import jungleExterior from '../assets/level3/tavern/exterior.png'
 import beachExterior from '../assets/level4/tavern/exterior.png'
+import desertExterior from '../assets/level5/tavern/exterior.png'
 import winterBar from '../assets/level1/tavern/bar.png'
 import forestBar from '../assets/level2/tavern/bar.png'
 import jungleBar from '../assets/level3/tavern/bar.png'
 import beachBar from '../assets/level4/tavern/bar.png'
+import desertBar from '../assets/level5/tavern/bar.png'
 import winterRoom from '../assets/level1/tavern/room.png'
 import forestRoom from '../assets/level2/tavern/room.png'
 import jungleRoom from '../assets/level3/tavern/room.png'
 import beachRoom from '../assets/level4/tavern/room.png'
+import desertRoom from '../assets/level5/tavern/room.png'
 import winterBartender from '../assets/level1/tavern/bartender.png'
 import forestBartender from '../assets/level2/tavern/bartender.png'
 import jungleBartender from '../assets/level3/tavern/bartender.png'
 import beachBartender from '../assets/level4/tavern/bartender.png'
-import { enemies1, enemies2, enemies3, enemies4 } from '../scenes/sprites'
+import desertBartender from '../assets/level5/tavern/bartender.png'
+import { enemies1, enemies2, enemies3, enemies4, enemies5 } from '../scenes/sprites'
 import type { Spell } from './math'
 
 export type Point = { x: number; y: number }
@@ -107,7 +113,8 @@ class WorldMap {
 }
 
 export type EnemyAppearance = 'moss' | 'root' | 'shade' | 'guardian' | 'snowling' | 'frost-imp' | 'ice-spirit' | 'ice-guardian' |
-  'chameleon' | 'vine' | 'orchid' | 'jungle-guardian' | 'crab' | 'hermit' | 'tide' | 'crab-guardian'
+  'chameleon' | 'vine' | 'orchid' | 'jungle-guardian' | 'crab' | 'hermit' | 'tide' | 'crab-guardian' |
+  'scorpion' | 'scarab' | 'sand-spirit' | 'sand-guardian'
 
 export interface Enemy extends Point {
   id: string
@@ -123,6 +130,7 @@ const forestMap = new WorldMap(forestMapData)
 const winterMap = new WorldMap(winterMapData)
 const jungleMap = new WorldMap(jungleMapData)
 const beachMap = new WorldMap(beachMapData)
+const desertMap = new WorldMap(desertMapData)
 const forestEnemies: readonly Enemy[] = [
   { id: 'moss', appearance: 'moss', name: 'Моховик', ...forestMap.location('moss'), hp: 18, damage: 3, reward: 4 },
   { id: 'root', appearance: 'root', name: 'Корешок', ...forestMap.location('root'), hp: 24, damage: 4, reward: 5 },
@@ -166,6 +174,18 @@ const beachEnemies: readonly Enemy[] = [
   { id: 'guardian', appearance: 'crab-guardian', name: 'Коралловый король', ...beachMap.location('guardian'), hp: 56, damage: 6, reward: 7, boss: true },
 ]
 
+const desertEnemies: readonly Enemy[] = [
+  { id: 'scorpion', appearance: 'scorpion', name: 'Песчаный скорпион', ...desertMap.location('scorpion'), hp: 38, damage: 5, reward: 8 },
+  { id: 'scarab', appearance: 'scarab', name: 'Золотой скарабей', ...desertMap.location('scarab'), hp: 42, damage: 5, reward: 9 },
+  { id: 'sand-spirit', appearance: 'sand-spirit', name: 'Дух оазиса', ...desertMap.location('sand-spirit'), hp: 44, damage: 6, reward: 9 },
+  { id: 'scorpion-east', appearance: 'scorpion', name: 'Рыжий клешень', ...desertMap.location('scorpion-east'), hp: 44, damage: 6, reward: 9 },
+  { id: 'scarab-west', appearance: 'scarab', name: 'Страж колодца', ...desertMap.location('scarab-west'), hp: 44, damage: 5, reward: 9 },
+  { id: 'spirit-west', appearance: 'sand-spirit', name: 'Дух миража', ...desertMap.location('spirit-west'), hp: 46, damage: 6, reward: 10 },
+  { id: 'scarab-north', appearance: 'scarab', name: 'Нефритовый скарабей', ...desertMap.location('scarab-north'), hp: 48, damage: 6, reward: 10 },
+  { id: 'scorpion-gate', appearance: 'scorpion', name: 'Страж перевала', ...desertMap.location('scorpion-gate'), hp: 50, damage: 6, reward: 11 },
+  { id: 'guardian', appearance: 'sand-guardian', name: 'Хранитель барханов', ...desertMap.location('guardian'), hp: 64, damage: 7, reward: 9, boss: true },
+]
+
 export interface WorldConfig {
   name: string
   map: WorldMap
@@ -201,6 +221,12 @@ export const worlds = {
     enemySheet: enemies4, enemies: beachEnemies,
     tavern: { exterior: beachExterior, bar: beachBar, room: beachRoom, bartender: beachBartender, name: 'Морской фонарь' },
     unlock: { skill: 'add', rank: 2 }, groundOrigin: { x: 13, y: 25 },
+  },
+  desert: {
+    name: 'Янтарные барханы', map: desertMap, tiles: desertTiles,
+    enemySheet: enemies5, enemies: desertEnemies,
+    tavern: { exterior: desertExterior, bar: desertBar, room: desertRoom, bartender: desertBartender, name: 'Караванный приют' },
+    unlock: { skill: 'subtract', rank: 2 }, groundOrigin: { x: 10, y: 27 },
   },
 } satisfies Partial<Record<BiomeId, WorldConfig>>
 

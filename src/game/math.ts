@@ -10,7 +10,7 @@ interface SpellDetails { name: string; skill: string; power: number; upgradedPow
 export const spells: Record<Skill, SpellDetails> = {
   compare: { name: 'Знак равновесия', skill: 'Сравнение', power: 8, upgradedPower: 12 },
   add: { name: 'Луч суммы', skill: 'Сложение', power: 16, upgradedPower: 28 },
-  subtract: { name: 'Клинок разности', skill: 'Вычитание', power: 20 },
+  subtract: { name: 'Клинок разности', skill: 'Вычитание', power: 20, upgradedPower: 32 },
 }
 
 export function spellName({ skill, rank }: Spell) {
@@ -35,7 +35,8 @@ export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history:
   const independent = recent.filter(record => record.solved && record.errors === 0 && record.help === 0).length
   const advanced = difficulty === 'brave' || (difficulty === 'adaptive' && independent >= 4)
   const wideAddition = skill === 'add' && rank === 2
-  const limit = wideAddition ? (difficulty === 'gentle' ? 15 : advanced ? 20 : 17)
+  const wideSubtraction = skill === 'subtract' && rank === 2
+  const limit = wideAddition || wideSubtraction ? (difficulty === 'gentle' ? 15 : advanced ? 20 : 17)
     : difficulty === 'gentle' ? 5 : advanced ? 10 : 7
   const roll = (max: number) => Math.floor(Math.random() * (max + 1))
   const previousTask = previous?.skill === skill && previous.rank === rank ? previous : recent.at(-1)
@@ -51,12 +52,12 @@ export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history:
   const isSimple = ({ a, b }: Pick<Task, 'a' | 'b'>) => a < 2 || b < 2 || (skill === 'subtract' && a === b)
   const simple: Task[] = []
   const standard: Task[] = []
-  // Start advanced addition on the second ten, then include crossings.
-  const first = wideAddition && !advanced ? 10 : 0
+  // Start with the second ten, then introduce crossing it.
+  const first = wideSubtraction ? 11 : wideAddition && !advanced ? 10 : 0
   for (let a = first; a <= limit; a++) {
     const bLimit = skill === 'subtract' ? a : limit - a
     const minB = wideAddition ? Math.max(0, 11 - a) : 0
-    const maxB = wideAddition ? Math.min(a, bLimit) : bLimit
+    const maxB = wideSubtraction ? (advanced ? 10 : a - 10) : wideAddition ? Math.min(a, bLimit) : bLimit
     for (let b = minB; b <= maxB; b++) {
       if (a === 0 && b === 0) continue
       if (a === previousTask?.a && b === previousTask.b) continue

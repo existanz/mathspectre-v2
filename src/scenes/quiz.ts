@@ -149,9 +149,9 @@ export default class Quiz extends Phaser.Scene {
   private drawLine(question: Question, motion: boolean) {
     const { start, end, direction, instruction, result } = numberLine(question.task)
     this.text(416, 86, instruction, 22).setWordWrapWidth(306, true)
-    const wide = question.task.skill === 'add' && question.task.rank === 2
-    const first = wide ? Math.min(10, start - 1) : 0
-    const last = wide ? 20 : 10
+    const wide = question.task.rank === 2
+    const first = wide ? (direction < 0 ? start - 10 : Math.min(10, start - 1)) : 0
+    const last = wide ? (direction < 0 ? Math.min(20, start + 1) : 20) : 10
     const x = (n: number) => 423 + (n - first) * 290 / (last - first)
     const y = 218
     this.drawn?.add(this.add.rectangle((x(first) + x(last)) / 2, y, 290, 3, 0x91a69e))
