@@ -3,32 +3,38 @@ import forestMapData from '../assets/level2/map.json'
 import jungleMapData from '../assets/level3/map.json'
 import beachMapData from '../assets/level4/map.json'
 import desertMapData from '../assets/level5/map.json'
+import caveMapData from '../assets/level6/map.json'
 import winterTiles from '../assets/level1/tiles.png'
 import forestTiles from '../assets/level2/tiles.png'
 import jungleTiles from '../assets/level3/tiles.png'
 import beachTiles from '../assets/level4/tiles.png'
 import desertTiles from '../assets/level5/tiles.png'
+import caveTiles from '../assets/level6/tiles.png'
 import winterExterior from '../assets/level1/tavern/exterior.png'
 import forestExterior from '../assets/level2/tavern/exterior.png'
 import jungleExterior from '../assets/level3/tavern/exterior.png'
 import beachExterior from '../assets/level4/tavern/exterior.png'
 import desertExterior from '../assets/level5/tavern/exterior.png'
+import caveExterior from '../assets/level6/tavern/exterior.png'
 import winterBar from '../assets/level1/tavern/bar.png'
 import forestBar from '../assets/level2/tavern/bar.png'
 import jungleBar from '../assets/level3/tavern/bar.png'
 import beachBar from '../assets/level4/tavern/bar.png'
 import desertBar from '../assets/level5/tavern/bar.png'
+import caveBar from '../assets/level6/tavern/bar.png'
 import winterRoom from '../assets/level1/tavern/room.png'
 import forestRoom from '../assets/level2/tavern/room.png'
 import jungleRoom from '../assets/level3/tavern/room.png'
 import beachRoom from '../assets/level4/tavern/room.png'
 import desertRoom from '../assets/level5/tavern/room.png'
+import caveRoom from '../assets/level6/tavern/room.png'
 import winterBartender from '../assets/level1/tavern/bartender.png'
 import forestBartender from '../assets/level2/tavern/bartender.png'
 import jungleBartender from '../assets/level3/tavern/bartender.png'
 import beachBartender from '../assets/level4/tavern/bartender.png'
 import desertBartender from '../assets/level5/tavern/bartender.png'
-import { enemies1, enemies2, enemies3, enemies4, enemies5 } from '../scenes/sprites'
+import caveBartender from '../assets/level6/tavern/bartender.png'
+import { enemies1, enemies2, enemies3, enemies4, enemies5, enemies6 } from '../scenes/sprites'
 import type { Spell } from './math'
 
 export type Point = { x: number; y: number }
@@ -114,7 +120,7 @@ class WorldMap {
 
 export type EnemyAppearance = 'moss' | 'root' | 'shade' | 'guardian' | 'snowling' | 'frost-imp' | 'ice-spirit' | 'ice-guardian' |
   'chameleon' | 'vine' | 'orchid' | 'jungle-guardian' | 'crab' | 'hermit' | 'tide' | 'crab-guardian' |
-  'scorpion' | 'scarab' | 'sand-spirit' | 'sand-guardian'
+  'scorpion' | 'scarab' | 'sand-spirit' | 'sand-guardian' | 'bat' | 'cave-crawler' | 'crystal-wisp' | 'crystal-guardian'
 
 export interface Enemy extends Point {
   id: string
@@ -131,6 +137,7 @@ const winterMap = new WorldMap(winterMapData)
 const jungleMap = new WorldMap(jungleMapData)
 const beachMap = new WorldMap(beachMapData)
 const desertMap = new WorldMap(desertMapData)
+const caveMap = new WorldMap(caveMapData)
 const forestEnemies: readonly Enemy[] = [
   { id: 'moss', appearance: 'moss', name: 'Моховик', ...forestMap.location('moss'), hp: 18, damage: 3, reward: 4 },
   { id: 'root', appearance: 'root', name: 'Корешок', ...forestMap.location('root'), hp: 24, damage: 4, reward: 5 },
@@ -186,6 +193,18 @@ const desertEnemies: readonly Enemy[] = [
   { id: 'guardian', appearance: 'sand-guardian', name: 'Хранитель барханов', ...desertMap.location('guardian'), hp: 64, damage: 7, reward: 9, boss: true },
 ]
 
+const caveEnemies: readonly Enemy[] = [
+  { id: 'bat', appearance: 'bat', name: 'Пещерная мышь', ...caveMap.location('bat'), hp: 44, damage: 5, reward: 9 },
+  { id: 'crawler', appearance: 'cave-crawler', name: 'Камнеход', ...caveMap.location('crawler'), hp: 48, damage: 6, reward: 10 },
+  { id: 'crystal-wisp', appearance: 'crystal-wisp', name: 'Огонёк глубин', ...caveMap.location('crystal-wisp'), hp: 50, damage: 6, reward: 10 },
+  { id: 'crawler-east', appearance: 'cave-crawler', name: 'Слюдяной камнеход', ...caveMap.location('crawler-east'), hp: 50, damage: 6, reward: 10 },
+  { id: 'bat-west', appearance: 'bat', name: 'Тихое крыло', ...caveMap.location('bat-west'), hp: 48, damage: 6, reward: 10 },
+  { id: 'wisp-north', appearance: 'crystal-wisp', name: 'Аметистовый дух', ...caveMap.location('wisp-north'), hp: 52, damage: 6, reward: 11 },
+  { id: 'crawler-bridge', appearance: 'cave-crawler', name: 'Страж переправы', ...caveMap.location('crawler-bridge'), hp: 54, damage: 7, reward: 11 },
+  { id: 'bat-gate', appearance: 'bat', name: 'Фиолетовый дозорный', ...caveMap.location('bat-gate'), hp: 56, damage: 7, reward: 12 },
+  { id: 'guardian', appearance: 'crystal-guardian', name: 'Хранитель глубин', ...caveMap.location('guardian'), hp: 72, damage: 7, reward: 10, boss: true },
+]
+
 export interface WorldConfig {
   name: string
   map: WorldMap
@@ -227,6 +246,12 @@ export const worlds = {
     enemySheet: enemies5, enemies: desertEnemies,
     tavern: { exterior: desertExterior, bar: desertBar, room: desertRoom, bartender: desertBartender, name: 'Караванный приют' },
     unlock: { skill: 'subtract', rank: 2 }, groundOrigin: { x: 10, y: 27 },
+  },
+  cave: {
+    name: 'Аметистовые гроты', map: caveMap, tiles: caveTiles,
+    enemySheet: enemies6, enemies: caveEnemies,
+    tavern: { exterior: caveExterior, bar: caveBar, room: caveRoom, bartender: caveBartender, name: 'Подземный огонёк' },
+    unlock: { skill: 'multiply', rank: 1 }, groundOrigin: { x: 18, y: 25 },
   },
 } satisfies Partial<Record<BiomeId, WorldConfig>>
 

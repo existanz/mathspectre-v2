@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { compareKeys, comparisonHint, helpControl, numberKeys, numberLine } from '../game/question'
+import { arithmeticSigns, compareKeys, comparisonHint, helpControl, multiplicationHint, numberKeys, numberLine } from '../game/question'
 import type { Question } from '../game/question'
 import { hudHeight } from './hud'
 import { viewWidth } from './art'
@@ -51,6 +51,7 @@ export default class Quiz extends Phaser.Scene {
       if (question.help) {
         if (compare && Math.max(task.a, task.b) > 10) this.drawLargeComparison(question, motion)
         else if (compare) this.drawComparison(question, motion)
+        else if (task.skill === 'multiply') this.drawGroups(question, motion)
         else this.drawLine(question, motion)
       }
       const { action, label } = helpControl(question.help, task.skill)
@@ -60,7 +61,7 @@ export default class Quiz extends Phaser.Scene {
 
   updateValue(question: Question) {
     const { a, b, skill } = question.task
-    this.equation?.setText(skill === 'compare' ? `${a}  ?  ${b}` : `${a} ${skill === 'subtract' ? '−' : '+'} ${b} = ${question.value || '?'}`)
+    this.equation?.setText(skill === 'compare' ? `${a}  ?  ${b}` : `${a} ${arithmeticSigns[skill]} ${b} = ${question.value || '?'}`)
     if (this.submit) {
       this.submit.setFillStyle(question.value ? keyColor : 0x253232)
       if (question.value) this.submit.setInteractive({ useHandCursor: true })
@@ -143,6 +144,45 @@ export default class Quiz extends Phaser.Scene {
     if (motion) {
       explanation.setAlpha(0)
       this.tweens.add({ targets: explanation, alpha: 1, delay: paired * 85 + 200, duration: 200 })
+    }
+  }
+
+  private drawGroups(question: Question, motion: boolean) {
+    const { a, b } = question.task
+    const { instruction, result } = multiplicationHint(question.task)
+    const explain = question.help === 2
+    const interval = 380
+    this.text(416, 86, instruction, 22).setWordWrapWidth(306, true)
+    if (!b) this.text(569, 183, 'Нет групп', 23).setOrigin(.5)
+    for (let group = 0; group < b; group++) {
+      const x = 569 + (group - (b - 1) / 2) * 58
+      const y = 185
+      this.drawn?.add(this.add.rectangle(x, y, 52, 86, 0x253936).setStrokeStyle(2, 0x637d71))
+      if (explain) {
+        const highlight = this.add.rectangle(x, y, 52, 86, 0x5c5131).setStrokeStyle(2, 0xf2ce89)
+        const subtotal = this.text(x, 245, String(a * (group + 1)), 19, accent).setOrigin(.5)
+        this.drawn?.add(highlight)
+        if (motion) {
+          highlight.setAlpha(0)
+          subtotal.setAlpha(0)
+          this.tweens.add({ targets: [highlight, subtotal], alpha: 1, duration: 200, delay: group * interval })
+        }
+      }
+      if (!a) this.text(x, y, '0', 20).setOrigin(.5)
+      const rows = Math.ceil(a / 2)
+      for (let i = 0; i < a; i++) {
+        const row = Math.floor(i / 2)
+        const count = Math.min(2, a - row * 2)
+        const dotX = x + (i % 2 - (count - 1) / 2) * 18
+        const dotY = y + (row - (rows - 1) / 2) * 21
+        this.drawn?.add(this.add.circle(dotX, dotY, 7, 0x9fe0c6).setStrokeStyle(2, 0x528b78))
+      }
+    }
+    if (!explain) return
+    const explanation = this.text(569, 279, result, 23).setOrigin(.5).setWordWrapWidth(306, true)
+    if (motion && b) {
+      explanation.setAlpha(0)
+      this.tweens.add({ targets: explanation, alpha: 1, delay: b * interval, duration: 200 })
     }
   }
 

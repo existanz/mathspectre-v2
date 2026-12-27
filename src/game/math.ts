@@ -1,4 +1,4 @@
-export type Skill = 'compare' | 'add' | 'subtract'
+export type Skill = 'compare' | 'add' | 'subtract' | 'multiply'
 export type SpellRank = 1 | 2
 export type Difficulty = 'gentle' | 'adaptive' | 'brave'
 export type Help = 0 | 1 | 2
@@ -11,6 +11,7 @@ export const spells: Record<Skill, SpellDetails> = {
   compare: { name: 'Знак равновесия', skill: 'Сравнение', power: 8, upgradedPower: 12 },
   add: { name: 'Луч суммы', skill: 'Сложение', power: 16, upgradedPower: 28 },
   subtract: { name: 'Клинок разности', skill: 'Вычитание', power: 20, upgradedPower: 32 },
+  multiply: { name: 'Кристалл множества', skill: 'Умножение', power: 36 },
 }
 
 export function spellName({ skill, rank }: Spell) {
@@ -36,7 +37,9 @@ export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history:
   const advanced = difficulty === 'brave' || (difficulty === 'adaptive' && independent >= 4)
   const wideAddition = skill === 'add' && rank === 2
   const wideSubtraction = skill === 'subtract' && rank === 2
-  const limit = wideAddition || wideSubtraction ? (difficulty === 'gentle' ? 15 : advanced ? 20 : 17)
+  const multiplying = skill === 'multiply'
+  const limit = multiplying ? (difficulty === 'gentle' ? 8 : 10)
+    : wideAddition || wideSubtraction ? (difficulty === 'gentle' ? 15 : advanced ? 20 : 17)
     : difficulty === 'gentle' ? 5 : advanced ? 10 : 7
   const roll = (max: number) => Math.floor(Math.random() * (max + 1))
   const previousTask = previous?.skill === skill && previous.rank === rank ? previous : recent.at(-1)
@@ -54,8 +57,9 @@ export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history:
   const standard: Task[] = []
   // Start with the second ten, then introduce crossing it.
   const first = wideSubtraction ? 11 : wideAddition && !advanced ? 10 : 0
-  for (let a = first; a <= limit; a++) {
-    const bLimit = skill === 'subtract' ? a : limit - a
+  const last = multiplying ? 5 : limit
+  for (let a = first; a <= last; a++) {
+    const bLimit = multiplying ? Math.min(last, Math.floor(limit / Math.max(1, a))) : skill === 'subtract' ? a : limit - a
     const minB = wideAddition ? Math.max(0, 11 - a) : 0
     const maxB = wideSubtraction ? (advanced ? 10 : a - 10) : wideAddition ? Math.min(a, bLimit) : bLimit
     for (let b = minB; b <= maxB; b++) {
@@ -75,6 +79,7 @@ export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history:
 export function answerFor({ skill, a, b }: Task): string {
   if (skill === 'add') return String(a + b)
   if (skill === 'subtract') return String(a - b)
+  if (skill === 'multiply') return String(a * b)
   if (a === b) return '='
   return a < b ? '<' : '>'
 }

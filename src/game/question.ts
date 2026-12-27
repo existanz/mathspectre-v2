@@ -47,6 +47,16 @@ export function comparisonHint(task: Task) {
   }
 }
 
+export const arithmeticSigns: Record<Exclude<Skill, 'compare'>, string> = { add: '+', subtract: '−', multiply: '×' }
+
+export function multiplicationHint({ a, b }: Task) {
+  const groups = b === 1 ? 'группа' : b >= 2 && b <= 4 ? 'группы' : 'групп'
+  return {
+    instruction: b === 0 ? 'Групп нет. Сколько всего предметов?' : `${b} ${groups}. По ${a} в каждой. Сколько всего?`,
+    result: b < 2 ? `Всего ${a * b}.` : `${Array.from({ length: b }, () => a).join(' + ')} = ${a * b}.`,
+  }
+}
+
 export const compareKeys = [
   { label: '<', action: 'answer:<' },
   { label: '=', action: 'answer:=' },
@@ -61,5 +71,5 @@ export const numberKeys = [
 
 export function helpControl(help: Help, skill: Skill) {
   if (help === 2) return { action: 'replay', label: 'Повторить объяснение' }
-  return { action: 'help', label: help === 1 ? (skill === 'compare' ? 'Показать пары' : 'Показать шаги') : 'Подсказка' }
+  return { action: 'help', label: help === 1 ? (skill === 'compare' ? 'Показать пары' : skill === 'multiply' ? 'Сложить группы' : 'Показать шаги') : 'Подсказка' }
 }

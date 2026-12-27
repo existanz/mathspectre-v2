@@ -3,7 +3,7 @@ import type Phaser from 'phaser'
 import { battleRules } from './game/battle'
 import { answerFor, skillLabel, spells, spellDamage, spellName, taskFor } from './game/math'
 import type { Attempt, Difficulty, Skill, Spell } from './game/math'
-import { compareKeys, comparisonHint, helpControl, numberKeys, numberLine, Question } from './game/question'
+import { arithmeticSigns, compareKeys, comparisonHint, helpControl, multiplicationHint, numberKeys, numberLine, Question } from './game/question'
 import { completed, enterBiome, levelProgress, lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/save'
 import { biomes, firstBiome, isPlayable, neighborBiome, worlds } from './game/world'
 import type { Enemy, Point, WorldId } from './game/world'
@@ -351,7 +351,8 @@ export class GameUI {
     if (!attempt) {
       this.notice = question.task.skill === 'compare'
         ? 'Попробуй ещё раз. Сосчитай кружки.'
-        : 'Попробуй ещё раз. Числовая прямая поможет.'
+        : question.task.skill === 'multiply' ? 'Попробуй ещё раз. Сосчитай предметы в группах.'
+          : 'Попробуй ещё раз. Числовая прямая поможет.'
       this.render(true)
       return
     }
@@ -763,12 +764,12 @@ export class GameUI {
     const { task, practice, help, value } = this.question!
     const guard = this.phase === 'guard'
     const compare = task.skill === 'compare'
-    const hint = compare ? comparisonHint(task) : numberLine(task)
+    const hint = compare ? comparisonHint(task) : task.skill === 'multiply' ? multiplicationHint(task) : numberLine(task)
     const helper = helpControl(help, task.skill)
     const escape = (text: string) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;')
     return `<div class="keyboard-quiz" aria-label="Задание">
       ${compare && !guard && !practice ? '<p>Одна попытка.</p>' : ''}
-      <p>${compare ? `${task.a} сравнить с ${task.b}` : `${task.a} ${task.skill === 'subtract' ? '−' : '+'} ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
+      <p>${task.skill === 'compare' ? `${task.a} сравнить с ${task.b}` : `${task.a} ${arithmeticSigns[task.skill]} ${task.b} = <span id="answer-value" aria-live="polite">${value || '?'}</span>`}</p>
       ${(compare ? compareKeys : numberKeys).map(key =>
         button(escape(key.action), escape('accessible' in key && typeof key.accessible === 'string' ? key.accessible : key.label), key.action === 'submit' && !value)
       ).join('')}
@@ -795,7 +796,7 @@ export class GameUI {
         ${([['gentle', 'Спокойная'], ['adaptive', 'Адаптивная'], ['brave', 'Сложная']] as const).map(([id, name]) =>
           `<option value="${id}" ${id === this.save.difficulty ? 'selected' : ''}>${name}</option>`).join('')}
       </select></label><p>Новые настройки применятся к следующим заданиям и боям.</p>
-      <label class="check"><input id="motion" type="checkbox" ${this.save.motion ? 'checked' : ''}> Анимировать персонажей, заклинания и шаги на прямой</label>
+      <label class="check"><input id="motion" type="checkbox" ${this.save.motion ? 'checked' : ''}> Анимировать персонажей, заклинания и подсказки</label>
       <label>Громкость звуков <input id="sound-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.soundVolume * 100)}"></label>
       <div class="tavern-safe">${button('restart', 'Начать игру заново')}${button('reset-all', 'Сбросить всё')}</div>`}`
   }

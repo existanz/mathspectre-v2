@@ -8,13 +8,14 @@ import enemies2Url from '../assets/level2/characters/enemies.png'
 import enemies3Url from '../assets/level3/characters/enemies.png'
 import enemies4Url from '../assets/level4/characters/enemies.png'
 import enemies5Url from '../assets/level5/characters/enemies.png'
+import enemies6Url from '../assets/level6/characters/enemies.png'
 import spellsUrl from '../assets/common/spells.png'
 
-export type Projectile = Skill | `${Skill}-upgrade`
+export type Projectile = Skill | `${Exclude<Skill, 'multiply'>}-upgrade`
 export type Effect = Projectile | 'enemy' | 'shield' | 'impact'
 
 export function projectileFor({ skill, rank }: Spell): Projectile {
-  return rank === 2 ? `${skill}-upgrade` : skill
+  return rank === 2 && skill !== 'multiply' ? `${skill}-upgrade` : skill
 }
 
 export interface EnemySheet<T extends string> {
@@ -84,6 +85,18 @@ export const enemies5: EnemySheet<EnemyAppearance> = {
   ],
 }
 
+export const enemies6: EnemySheet<EnemyAppearance> = {
+  key: 'enemies6',
+  url: enemies6Url,
+  frameSize: 64,
+  rows: [
+    { id: 'bat', idleFrameRate: 6 },
+    { id: 'cave-crawler', idleFrameRate: 3 },
+    { id: 'crystal-wisp', idleFrameRate: 5 },
+    { id: 'crystal-guardian', idleFrameRate: 3 },
+  ],
+}
+
 const effectRows: Record<Effect, number> = {
   compare: 0,
   add: 1,
@@ -94,6 +107,7 @@ const effectRows: Record<Effect, number> = {
   'compare-upgrade': 5,
   'add-upgrade': 6,
   'subtract-upgrade': 8,
+  multiply: 9,
 }
 const framesPerRow = 8
 export const trainingDummyKey = 'training-dummy'
