@@ -8,7 +8,7 @@ import { levelProgress, SaveStore } from './game/save'
 import { worlds } from './game/world'
 
 const store = new SaveStore()
-const { biome, motion } = store.state
+const { biome, motion, difficulty } = store.state
 const progress = levelProgress(store.state)
 const map = worlds[biome].map
 const tavern = map.location('tavern')
@@ -21,7 +21,7 @@ new Phaser.Game({
   parent: 'canvas',
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: scenes({ biome, position, defeated: progress.defeated, motion }),
+  scene: scenes({ biome, position, defeated: progress.defeated, motion, difficulty }),
   callbacks: { postBoot: game => {
     new GameUI(game, store)
     bindFullscreen(game)

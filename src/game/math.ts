@@ -1,6 +1,6 @@
 export type Skill = 'compare' | 'add' | 'subtract' | 'multiply'
 export type SpellRank = 1 | 2
-export type Difficulty = 'gentle' | 'adaptive' | 'brave'
+export type Difficulty = 'gentle' | 'adaptive' | 'brave' | 'godmode'
 export type Help = 0 | 1 | 2
 
 export interface Spell { skill: Skill; rank: SpellRank }
@@ -34,7 +34,7 @@ export type RecordedAttempt = Omit<Task, 'skill' | 'rank'> & AttemptResult & {
 export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history: RecordedAttempt[], previous?: Task): Task {
   const recent = history.filter(record => record.skill === skill && (record.rank ?? 1) === rank).slice(-5)
   const independent = recent.filter(record => record.solved && record.errors === 0 && record.help === 0).length
-  const advanced = difficulty === 'brave' || (difficulty === 'adaptive' && independent >= 4)
+  const advanced = difficulty === 'brave' || (difficulty !== 'gentle' && independent >= 4)
   const wideAddition = skill === 'add' && rank === 2
   const wideSubtraction = skill === 'subtract' && rank === 2
   const multiplying = skill === 'multiply'

@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { showHealthChange } from './floating-number'
 import { neighborBiome, worlds } from '../game/world'
 import type { Enemy, Point, WorldConfig, WorldId } from '../game/world'
+import type { Difficulty } from '../game/math'
 import { hudHeight } from './hud'
 import { preloadSounds } from './audio'
 import { paintWorld, preloadArt, tileSize } from './art'
@@ -36,6 +37,7 @@ export interface WorldStart {
   position: Point
   defeated: string[]
   motion: boolean
+  difficulty: Difficulty
 }
 
 interface Landmark {
@@ -73,6 +75,7 @@ export default class World extends Phaser.Scene {
   private tavernLabel!: Phaser.GameObjects.Text
   private blocked = false
   private motion = true
+  private clickToFight = false
   private direction = { x: 0, y: 0 }
   private queued?: Point
   private stepping?: { target: Point; elapsed: number; duration: number }
@@ -84,11 +87,12 @@ export default class World extends Phaser.Scene {
   }
 
   init(data?: WorldStart) {
-    const { biome, position, defeated, motion } = data?.biome ? data : this.initial
+    const { biome, position, defeated, motion, difficulty } = data?.biome ? data : this.initial
     this.biome = biome
     this.position = { ...position }
     this.defeated = [...defeated]
     this.motion = motion
+    this.setDifficulty(difficulty)
     this.ready = false
     this.blocked = false
     this.stepping = undefined
@@ -165,7 +169,8 @@ export default class World extends Phaser.Scene {
       if (this.blocked) return
       const { x, y } = camera.getWorldPoint(pointer.x, pointer.y)
       const active = this.patrols.filter(({ sprite }) => sprite.visible)
-      const patrol = active.find(({ label }) => label.getBounds().contains(x, y))
+      const patrol = active.find(({ label, sprite }) => label.getBounds().contains(x, y) ||
+        (this.clickToFight && sprite.getBounds().contains(x, y)))
       const enemy = patrol && cellAt(patrol.sprite.x, patrol.sprite.y)
       const clickedTavern = this.tavernLabel.getBounds().contains(x, y) || tavernExterior.getBounds().contains(x, y)
       const landmark = this.landmarks.find(({ label }) => label.getBounds().contains(x, y))
@@ -173,8 +178,16 @@ export default class World extends Phaser.Scene {
       const clickedGate = gate && (this.gateLabel?.getBounds().contains(x, y) || this.gateView?.getBounds().contains(x, y))
       const destination = enemy ?? landmark?.point ?? (clickedGate ? gate.point : undefined) ?? (clickedTavern ? tavern :
         { x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) })
+      const start = this.stepping?.target ?? this.position
       this.queued = undefined
-      this.path = this.map.routeTo(this.stepping?.target ?? this.position, destination, [...this.blockedLandmarks, ...active.map(({ sprite }) => cellAt(sprite.x, sprite.y))])
+      if (this.clickToFight && patrol && enemy) {
+        this.path = []
+        if ((enemy.x === start.x && enemy.y === start.y) || this.map.routeTo(start, enemy, this.blockedLandmarks).length) {
+          this.game.events.emit('encounter', patrol.enemy)
+        }
+        return
+      }
+      this.path = this.map.routeTo(start, destination, [...this.blockedLandmarks, ...active.map(({ sprite }) => cellAt(sprite.x, sprite.y))])
     }
     this.input.on('pointerdown', onPointer)
     this.events.once('shutdown', () => {
@@ -233,6 +246,10 @@ export default class World extends Phaser.Scene {
 
   showHealing(amount: number) {
     showHealthChange(this, this.hero, amount, this.motion)
+  }
+
+  setDifficulty(difficulty: Difficulty) {
+    this.clickToFight = difficulty === 'godmode'
   }
 
   setMotion(motion: boolean) {
@@ -296,7 +313,7 @@ export default class World extends Phaser.Scene {
       const { sprite, route } = patrol
       if (!sprite.visible) continue
       const distance = Math.hypot(sprite.x - this.hero.x, sprite.y - this.hero.y)
-      const seesHero = this.graceRemaining === 0 && distance <= sightRadius &&
+      const seesHero = !this.clickToFight && this.graceRemaining === 0 && distance <= sightRadius &&
         this.canSeeHero(sprite.x, sprite.y, distance)
       if (seesHero) {
         patrol.pursuing = true
@@ -417,7 +434,7 @@ export default class World extends Phaser.Scene {
       const cell = cellAt(sprite.x, sprite.y)
       return sprite.visible && cell.x === target.x && cell.y === target.y
     })
-    if (patrol && this.graceRemaining > 0) return false
+    if (patrol && (this.clickToFight || this.graceRemaining > 0)) return false
     const tavern = this.tavern
     if (patrol || (target.x === tavern.x && target.y === tavern.y)) {
       this.path = []

@@ -185,7 +185,7 @@ export class GameUI {
     this.battle = undefined
     this.notice = notice
     this.world.restart({
-      biome: this.save.biome, position, defeated: this.progress.defeated, motion: this.save.motion,
+      biome: this.save.biome, position, defeated: this.progress.defeated, motion: this.save.motion, difficulty: this.save.difficulty,
     })
   }
 
@@ -814,7 +814,7 @@ export class GameUI {
     this.modal.innerHTML = `<div class="dialog-heading"><h2 id="dialog-title">${stats ? 'Учебная статистика' : 'Настройки'}</h2>${button('close', 'Закрыть')}</div>
     ${stats ? this.statsContent() : `<p>Игра на паузе.</p><label>Сложность
       <select id="difficulty">
-        ${([['gentle', 'Спокойная'], ['adaptive', 'Адаптивная'], ['brave', 'Сложная']] as const).map(([id, name]) =>
+        ${([['gentle', 'Спокойная'], ['adaptive', 'Адаптивная'], ['brave', 'Сложная'], ['godmode', 'Отладка (Godmode)']] as const).map(([id, name]) =>
           `<option value="${id}" ${id === this.save.difficulty ? 'selected' : ''}>${name}</option>`).join('')}
       </select></label><p>Новые настройки применятся к следующим заданиям и боям.</p>
       <label class="check"><input id="motion" type="checkbox" ${this.save.motion ? 'checked' : ''}> Анимировать персонажей, заклинания и подсказки</label>
@@ -844,6 +844,7 @@ export class GameUI {
       if (input.id === 'sound-volume') save.soundVolume = input.valueAsNumber / 100
       if (input.id === 'music-volume') save.musicVolume = input.valueAsNumber / 100
     })
+    if (input.id === 'difficulty') this.world.setDifficulty(this.save.difficulty)
     if (input.id === 'sound-volume') playSound(this.game, 'compare', this.save.soundVolume)
     if (input.id === 'motion') {
       this.world.setMotion(this.save.motion)
