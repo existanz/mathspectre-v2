@@ -1,4 +1,4 @@
-import { playSound } from './scenes/audio'
+import { GameMusic, playSound } from './scenes/audio'
 import type Phaser from 'phaser'
 import { battleRules } from './game/battle'
 import { answerFor, skillLabel, spells, spellDamage, spellName, taskFor } from './game/math'
@@ -38,6 +38,7 @@ const keys: Record<string, string> = { ArrowUp: 'up', ArrowLeft: 'left', ArrowDo
 export class GameUI {
   private game: Phaser.Game
   private store: SaveStore
+  private music: GameMusic
   private screen: Screen = 'world'
   private tavernArea: TavernArea = 'bar'
   private restedAtHearth = false
@@ -58,6 +59,7 @@ export class GameUI {
   constructor(game: Phaser.Game, store: SaveStore) {
     this.game = game
     this.store = store
+    this.music = new GameMusic(game)
     game.scene.start('Hud')
     game.scene.start('Quiz')
     game.scene.start('Actions')
@@ -71,6 +73,10 @@ export class GameUI {
     game.events.on('encounter', (enemy?: Enemy, ambush?: boolean) => this.encounter(enemy, ambush))
     this.modal.addEventListener('close', () => this.world.lock(this.screen !== 'world'))
     this.modal.addEventListener('change', event => this.changeSetting(event))
+    this.modal.addEventListener('input', event => {
+      const input = event.target as HTMLInputElement
+      if (input.id === 'music-volume') this.syncMusic(input.valueAsNumber / 100)
+    })
     get('app').addEventListener('click', event => {
       const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]')
       if (target) this.run(target.dataset.action!)
@@ -643,7 +649,13 @@ export class GameUI {
     if (action) { event.preventDefault(); this.run(action) }
   }
 
+  private syncMusic(volume = this.save.musicVolume) {
+    const track = this.screen === 'battle' ? 'combat' : this.screen === 'tavern' ? 'guilds' : 'inside'
+    this.music.update(track, volume)
+  }
+
   private render(focus = false) {
+    this.syncMusic()
     const { hp, bag } = this.save
     const { defeated } = this.progress
     const { battle } = this
@@ -797,7 +809,8 @@ export class GameUI {
           `<option value="${id}" ${id === this.save.difficulty ? 'selected' : ''}>${name}</option>`).join('')}
       </select></label><p>Новые настройки применятся к следующим заданиям и боям.</p>
       <label class="check"><input id="motion" type="checkbox" ${this.save.motion ? 'checked' : ''}> Анимировать персонажей, заклинания и подсказки</label>
-      <label>Громкость звуков <input id="sound-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.soundVolume * 100)}"></label>
+      <label>Громкость звуковых эффектов <input id="sound-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.soundVolume * 100)}"></label>
+      <label>Громкость музыки <input id="music-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.musicVolume * 100)}"></label>
       <div class="tavern-safe">${button('restart', 'Начать игру заново')}${button('reset-all', 'Сбросить всё')}</div>`}`
   }
 
@@ -820,6 +833,7 @@ export class GameUI {
       if (input.id === 'difficulty') save.difficulty = input.value as Difficulty
       if (input.id === 'motion') save.motion = input.checked
       if (input.id === 'sound-volume') save.soundVolume = input.valueAsNumber / 100
+      if (input.id === 'music-volume') save.musicVolume = input.valueAsNumber / 100
     })
     if (input.id === 'sound-volume') playSound(this.game, 'compare', this.save.soundVolume)
     if (input.id === 'motion') {

@@ -28,15 +28,16 @@ export interface Save {
   difficulty: Difficulty
   motion: boolean
   soundVolume: number
+  musicVolume: number
   attempts: RecordedAttempt[]
 }
 
-type LegacySave = Omit<Save, 'version' | 'biome' | 'visited' | 'levels' | 'spellRanks'> & LevelProgress & {
+type LegacySave = Omit<Save, 'version' | 'biome' | 'visited' | 'levels' | 'spellRanks' | 'musicVolume'> & LevelProgress & {
   version: 1
   addition: boolean
 }
 
-type VersionTwoSave = Omit<Save, 'version' | 'spellRanks'> & {
+type VersionTwoSave = Omit<Save, 'version' | 'spellRanks' | 'musicVolume'> & {
   version: 2
   learned: RecordedAttempt['skill'][]
 }
@@ -46,7 +47,8 @@ const emptyLevel = (): LevelProgress => ({ stolen: {}, defeated: [], roomRented:
 const fresh = (): Save => ({
   version: 3, biome: firstBiome, visited: [firstBiome], levels: { [firstBiome]: emptyLevel() }, spellRanks: { compare: 1 },
   hp: maxHealth, bag: { coins: 3, potions: 1 }, safe: emptyBag(),
-  difficulty: 'adaptive', soundVolume: .35, motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, attempts: [],
+  difficulty: 'adaptive', soundVolume: .35, musicVolume: .25,
+  motion: !matchMedia('(prefers-reduced-motion: reduce)').matches, attempts: [],
 })
 
 export function levelProgress(save: Save, id = save.biome): LevelProgress {
@@ -96,6 +98,7 @@ export class SaveStore {
       next.difficulty = this.state.difficulty
       next.motion = this.state.motion
       next.soundVolume = this.state.soundVolume
+      next.musicVolume = this.state.musicVolume
       next.attempts = this.state.attempts
     }
     this.state = next
@@ -144,6 +147,7 @@ function restore(saved: Save): Save {
     ...defaults, ...saved, biome, levels, visited, spellRanks,
     hp: Number.isFinite(saved.hp) ? Math.min(maxHealth, Math.max(1, saved.hp)) : maxHealth,
     soundVolume: Number.isFinite(saved.soundVolume) ? Math.min(1, Math.max(0, saved.soundVolume)) : defaults.soundVolume,
+    musicVolume: Number.isFinite(saved.musicVolume) ? Math.min(1, Math.max(0, saved.musicVolume)) : defaults.musicVolume,
     bag: saved.bag ?? defaults.bag,
     safe: saved.safe ?? defaults.safe,
     attempts: Array.isArray(saved.attempts) ? saved.attempts : [],
@@ -171,7 +175,7 @@ function migrateVersionTwo({ learned, ...saved }: VersionTwoSave): Save {
   }
   const attempts = Array.isArray(saved.attempts) ? saved.attempts.map<RecordedAttempt>(attempt =>
     attempt.skill === 'add20' ? { ...attempt, skill: 'add', rank: 2 } : attempt) : []
-  return restore({ ...saved, version: 3, spellRanks, attempts })
+  return restore({ ...fresh(), ...saved, version: 3, spellRanks, attempts })
 }
 
 function grantSpell(ranks: SpellRanks, { skill, rank }: Spell) {
