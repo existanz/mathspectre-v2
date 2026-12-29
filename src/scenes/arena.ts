@@ -9,7 +9,7 @@ function paintClearing(scene: Phaser.Scene, biome: WorldId) {
   paintGround(scene, biome)
   scene.add.rectangle(384, 208, 768, 416, 0x0d1524, .45)
   const sandy = biome === 'beach' || biome === 'desert'
-  scene.add.ellipse(384, 264, 480, 128, sandy ? 0xe1bd84 : biome === 'cave' ? 0x7972a1 : 0x8f9b72, .29)
+  scene.add.ellipse(384, 264, 480, 128, sandy ? 0xe1bd84 : biome === 'cave' ? 0x7972a1 : biome === 'volcano' ? 0xd56c39 : 0x8f9b72, .29)
 }
 
 const enemyBarWidth = 94
@@ -68,10 +68,10 @@ export class Arena extends Phaser.Scene {
   create(data: { enemy: EnemyAppearance; enemySheet: EnemySheet<EnemyAppearance>; enemyMaxHealth: number; motion: boolean; biome: WorldId }) {
     paintClearing(this, data.biome)
     this.hero = hero(this, 215, 245, data.motion).setDisplaySize(96, 96)
-    this.enemy = enemy(this, data.enemySheet, data.enemy, 553, 245, data.motion).setDisplaySize(96, 96).setFlipX(true)
+    this.enemy = enemy(this, data.enemySheet, data.enemy, 553, 245, data.motion, 96).setFlipX(true)
     this.enemyMaxHealth = data.enemyMaxHealth
     const left = this.enemy.x - enemyBarWidth / 2
-    const y = this.enemy.y + 55
+    const y = this.enemy.y + this.enemy.displayHeight / 2 + 7
     this.add.rectangle(left - 2, y, enemyBarWidth + 4, 12, 0x151d20).setOrigin(0, .5)
       .setStrokeStyle(1, 0xd4a99b)
     this.enemyHealthFill = this.add.rectangle(left, y, enemyBarWidth, 8, 0xe07068).setOrigin(0, .5)

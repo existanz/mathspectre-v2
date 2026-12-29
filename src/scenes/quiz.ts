@@ -151,16 +151,21 @@ export default class Quiz extends Phaser.Scene {
     const { a, b } = question.task
     const { instruction, result } = multiplicationHint(question.task)
     const explain = question.help === 2
-    const interval = 380
-    this.text(416, 86, instruction, 22).setWordWrapWidth(306, true)
+    const groupsPerRow = 5
+    const twoRows = b > groupsPerRow
+    const height = twoRows ? 42 : 86
+    const interval = twoRows ? 260 : 380
+    this.text(416, 86, instruction, twoRows ? 18 : 22).setWordWrapWidth(306, true)
     if (!b) this.text(569, 183, 'Нет групп', 23).setOrigin(.5)
     for (let group = 0; group < b; group++) {
-      const x = 569 + (group - (b - 1) / 2) * 58
-      const y = 185
-      this.drawn?.add(this.add.rectangle(x, y, 52, 86, 0x253936).setStrokeStyle(2, 0x637d71))
+      const row = Math.floor(group / groupsPerRow)
+      const rowSize = Math.min(groupsPerRow, b - row * groupsPerRow)
+      const x = 569 + (group % groupsPerRow - (rowSize - 1) / 2) * 58
+      const y = twoRows ? 151 + row * 71 : 185
+      this.drawn?.add(this.add.rectangle(x, y, 52, height, 0x253936).setStrokeStyle(2, 0x637d71))
       if (explain) {
-        const highlight = this.add.rectangle(x, y, 52, 86, 0x5c5131).setStrokeStyle(2, 0xf2ce89)
-        const subtotal = this.text(x, 245, String(a * (group + 1)), 19, accent).setOrigin(.5)
+        const highlight = this.add.rectangle(x, y, 52, height, 0x5c5131).setStrokeStyle(2, 0xf2ce89)
+        const subtotal = this.text(x, y + height / 2 + 14, String(a * (group + 1)), 19, accent).setOrigin(.5)
         this.drawn?.add(highlight)
         if (motion) {
           highlight.setAlpha(0)
@@ -169,17 +174,19 @@ export default class Quiz extends Phaser.Scene {
         }
       }
       if (!a) this.text(x, y, '0', 20).setOrigin(.5)
-      const rows = Math.ceil(a / 2)
+      const dotsPerRow = a > 5 ? 3 : 2
+      const rows = Math.ceil(a / dotsPerRow)
+      const compact = a > 5 || twoRows
       for (let i = 0; i < a; i++) {
-        const row = Math.floor(i / 2)
-        const count = Math.min(2, a - row * 2)
-        const dotX = x + (i % 2 - (count - 1) / 2) * 18
-        const dotY = y + (row - (rows - 1) / 2) * 21
-        this.drawn?.add(this.add.circle(dotX, dotY, 7, 0x9fe0c6).setStrokeStyle(2, 0x528b78))
+        const row = Math.floor(i / dotsPerRow)
+        const count = Math.min(dotsPerRow, a - row * dotsPerRow)
+        const dotX = x + (i % dotsPerRow - (count - 1) / 2) * (compact ? 14 : 18)
+        const dotY = y + (row - (rows - 1) / 2) * (compact ? 14 : 21)
+        this.drawn?.add(this.add.circle(dotX, dotY, compact ? 5 : 7, 0x9fe0c6).setStrokeStyle(2, 0x528b78))
       }
     }
     if (!explain) return
-    const explanation = this.text(569, 279, result, 23).setOrigin(.5).setWordWrapWidth(306, true)
+    const explanation = this.text(569, twoRows ? 289 : 279, result, twoRows ? 18 : 23).setOrigin(.5).setWordWrapWidth(306, true)
     if (motion && b) {
       explanation.setAlpha(0)
       this.tweens.add({ targets: explanation, alpha: 1, delay: b * interval, duration: 200 })

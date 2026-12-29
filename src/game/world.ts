@@ -4,37 +4,43 @@ import jungleMapData from '../assets/level3/map.json'
 import beachMapData from '../assets/level4/map.json'
 import desertMapData from '../assets/level5/map.json'
 import caveMapData from '../assets/level6/map.json'
+import volcanoMapData from '../assets/level7/map.json'
 import winterTiles from '../assets/level1/tiles.png'
 import forestTiles from '../assets/level2/tiles.png'
 import jungleTiles from '../assets/level3/tiles.png'
 import beachTiles from '../assets/level4/tiles.png'
 import desertTiles from '../assets/level5/tiles.png'
 import caveTiles from '../assets/level6/tiles.png'
+import volcanoTiles from '../assets/level7/tiles.png'
 import winterExterior from '../assets/level1/tavern/exterior.png'
 import forestExterior from '../assets/level2/tavern/exterior.png'
 import jungleExterior from '../assets/level3/tavern/exterior.png'
 import beachExterior from '../assets/level4/tavern/exterior.png'
 import desertExterior from '../assets/level5/tavern/exterior.png'
 import caveExterior from '../assets/level6/tavern/exterior.png'
+import volcanoExterior from '../assets/level7/tavern/exterior.png'
 import winterBar from '../assets/level1/tavern/bar.png'
 import forestBar from '../assets/level2/tavern/bar.png'
 import jungleBar from '../assets/level3/tavern/bar.png'
 import beachBar from '../assets/level4/tavern/bar.png'
 import desertBar from '../assets/level5/tavern/bar.png'
 import caveBar from '../assets/level6/tavern/bar.png'
+import volcanoBar from '../assets/level7/tavern/bar.png'
 import winterRoom from '../assets/level1/tavern/room.png'
 import forestRoom from '../assets/level2/tavern/room.png'
 import jungleRoom from '../assets/level3/tavern/room.png'
 import beachRoom from '../assets/level4/tavern/room.png'
 import desertRoom from '../assets/level5/tavern/room.png'
 import caveRoom from '../assets/level6/tavern/room.png'
+import volcanoRoom from '../assets/level7/tavern/room.png'
 import winterBartender from '../assets/level1/tavern/bartender.png'
 import forestBartender from '../assets/level2/tavern/bartender.png'
 import jungleBartender from '../assets/level3/tavern/bartender.png'
 import beachBartender from '../assets/level4/tavern/bartender.png'
 import desertBartender from '../assets/level5/tavern/bartender.png'
 import caveBartender from '../assets/level6/tavern/bartender.png'
-import { enemies1, enemies2, enemies3, enemies4, enemies5, enemies6 } from '../scenes/sprites'
+import volcanoBartender from '../assets/level7/tavern/bartender.png'
+import { enemies1, enemies2, enemies3, enemies4, enemies5, enemies6, enemies7 } from '../scenes/sprites'
 import type { Spell } from './math'
 
 export type Point = { x: number; y: number }
@@ -120,7 +126,8 @@ class WorldMap {
 
 export type EnemyAppearance = 'moss' | 'root' | 'shade' | 'guardian' | 'snowling' | 'frost-imp' | 'ice-spirit' | 'ice-guardian' |
   'chameleon' | 'vine' | 'orchid' | 'jungle-guardian' | 'crab' | 'hermit' | 'tide' | 'crab-guardian' |
-  'scorpion' | 'scarab' | 'sand-spirit' | 'sand-guardian' | 'bat' | 'cave-crawler' | 'crystal-wisp' | 'crystal-guardian'
+  'scorpion' | 'scarab' | 'sand-spirit' | 'sand-guardian' | 'bat' | 'cave-crawler' | 'crystal-wisp' | 'crystal-guardian' |
+  'cinder-bat' | 'lava-beetle' | 'ember-wisp' | 'forge-golem' | 'caldera-drake'
 
 export interface Enemy extends Point {
   id: string
@@ -129,7 +136,8 @@ export interface Enemy extends Point {
   hp: number
   damage: number
   reward: number
-  boss?: boolean
+  boss?: 'intermediate' | 'final'
+  spellReward?: Spell
 }
 
 const forestMap = new WorldMap(forestMapData)
@@ -138,6 +146,7 @@ const jungleMap = new WorldMap(jungleMapData)
 const beachMap = new WorldMap(beachMapData)
 const desertMap = new WorldMap(desertMapData)
 const caveMap = new WorldMap(caveMapData)
+const volcanoMap = new WorldMap(volcanoMapData)
 const forestEnemies: readonly Enemy[] = [
   { id: 'moss', appearance: 'moss', name: 'Моховик', ...forestMap.location('moss'), hp: 18, damage: 3, reward: 4 },
   { id: 'root', appearance: 'root', name: 'Корешок', ...forestMap.location('root'), hp: 24, damage: 4, reward: 5 },
@@ -146,7 +155,7 @@ const forestEnemies: readonly Enemy[] = [
   { id: 'root-south', appearance: 'root', name: 'Сухой корень', ...forestMap.location('root-south'), hp: 22, damage: 4, reward: 5 },
   { id: 'moss-east', appearance: 'moss', name: 'Каменный моховик', ...forestMap.location('moss-east'), hp: 24, damage: 4, reward: 5 },
   { id: 'shade-east', appearance: 'shade', name: 'Блуждающий дух', ...forestMap.location('shade-east'), hp: 28, damage: 4, reward: 6 },
-  { id: 'guardian', appearance: 'guardian', name: 'Хранитель рощи', ...forestMap.location('guardian'), hp: 36, damage: 5, reward: 0, boss: true },
+  { id: 'guardian', appearance: 'guardian', name: 'Хранитель рощи', ...forestMap.location('guardian'), hp: 36, damage: 5, reward: 0, boss: 'final', spellReward: { skill: 'subtract', rank: 1 } },
 ]
 
 const winterEnemies: readonly Enemy[] = [
@@ -154,7 +163,7 @@ const winterEnemies: readonly Enemy[] = [
   { id: 'frost-imp', appearance: 'frost-imp', name: 'Морозный бесёнок', ...winterMap.location('frost-imp'), hp: 16, damage: 2, reward: 5 },
   { id: 'ice-spirit', appearance: 'ice-spirit', name: 'Ледяной дух', ...winterMap.location('ice-spirit'), hp: 18, damage: 3, reward: 5 },
   { id: 'snowling-east', appearance: 'snowling', name: 'Зимний голем', ...winterMap.location('snowling-east'), hp: 20, damage: 3, reward: 6 },
-  { id: 'guardian', appearance: 'ice-guardian', name: 'Хранитель льда', ...winterMap.location('guardian'), hp: 28, damage: 3, reward: 3, boss: true },
+  { id: 'guardian', appearance: 'ice-guardian', name: 'Хранитель льда', ...winterMap.location('guardian'), hp: 28, damage: 3, reward: 3, boss: 'final', spellReward: { skill: 'add', rank: 1 } },
 ]
 
 const jungleEnemies: readonly Enemy[] = [
@@ -166,7 +175,7 @@ const jungleEnemies: readonly Enemy[] = [
   { id: 'orchid-north', appearance: 'orchid', name: 'Цветочный призрак', ...jungleMap.location('orchid-north'), hp: 34, damage: 5, reward: 8 },
   { id: 'chameleon-north', appearance: 'chameleon', name: 'Пятнистый страж', ...jungleMap.location('chameleon-north'), hp: 34, damage: 5, reward: 7 },
   { id: 'vine-east', appearance: 'vine', name: 'Ловчий цветок', ...jungleMap.location('vine-east'), hp: 36, damage: 5, reward: 8 },
-  { id: 'guardian', appearance: 'jungle-guardian', name: 'Хранитель храма', ...jungleMap.location('guardian'), hp: 48, damage: 6, reward: 5, boss: true },
+  { id: 'guardian', appearance: 'jungle-guardian', name: 'Хранитель храма', ...jungleMap.location('guardian'), hp: 48, damage: 6, reward: 5, boss: 'final', spellReward: { skill: 'compare', rank: 2 } },
 ]
 
 const beachEnemies: readonly Enemy[] = [
@@ -178,7 +187,7 @@ const beachEnemies: readonly Enemy[] = [
   { id: 'tide-west', appearance: 'tide', name: 'Брызговик', ...beachMap.location('tide-west'), hp: 40, damage: 5, reward: 9 },
   { id: 'crab-dunes', appearance: 'crab', name: 'Краб из дюн', ...beachMap.location('crab-dunes'), hp: 40, damage: 5, reward: 9 },
   { id: 'tide-gate', appearance: 'tide', name: 'Страж отмели', ...beachMap.location('tide-gate'), hp: 42, damage: 6, reward: 10 },
-  { id: 'guardian', appearance: 'crab-guardian', name: 'Коралловый король', ...beachMap.location('guardian'), hp: 56, damage: 6, reward: 7, boss: true },
+  { id: 'guardian', appearance: 'crab-guardian', name: 'Коралловый король', ...beachMap.location('guardian'), hp: 56, damage: 6, reward: 7, boss: 'final', spellReward: { skill: 'add', rank: 2 } },
 ]
 
 const desertEnemies: readonly Enemy[] = [
@@ -190,7 +199,7 @@ const desertEnemies: readonly Enemy[] = [
   { id: 'spirit-west', appearance: 'sand-spirit', name: 'Дух миража', ...desertMap.location('spirit-west'), hp: 46, damage: 6, reward: 10 },
   { id: 'scarab-north', appearance: 'scarab', name: 'Нефритовый скарабей', ...desertMap.location('scarab-north'), hp: 48, damage: 6, reward: 10 },
   { id: 'scorpion-gate', appearance: 'scorpion', name: 'Страж перевала', ...desertMap.location('scorpion-gate'), hp: 50, damage: 6, reward: 11 },
-  { id: 'guardian', appearance: 'sand-guardian', name: 'Хранитель барханов', ...desertMap.location('guardian'), hp: 64, damage: 7, reward: 9, boss: true },
+  { id: 'guardian', appearance: 'sand-guardian', name: 'Хранитель барханов', ...desertMap.location('guardian'), hp: 64, damage: 7, reward: 9, boss: 'final', spellReward: { skill: 'subtract', rank: 2 } },
 ]
 
 const caveEnemies: readonly Enemy[] = [
@@ -202,7 +211,28 @@ const caveEnemies: readonly Enemy[] = [
   { id: 'wisp-north', appearance: 'crystal-wisp', name: 'Аметистовый дух', ...caveMap.location('wisp-north'), hp: 52, damage: 6, reward: 11 },
   { id: 'crawler-bridge', appearance: 'cave-crawler', name: 'Страж переправы', ...caveMap.location('crawler-bridge'), hp: 54, damage: 7, reward: 11 },
   { id: 'bat-gate', appearance: 'bat', name: 'Фиолетовый дозорный', ...caveMap.location('bat-gate'), hp: 56, damage: 7, reward: 12 },
-  { id: 'guardian', appearance: 'crystal-guardian', name: 'Хранитель глубин', ...caveMap.location('guardian'), hp: 72, damage: 7, reward: 10, boss: true },
+  { id: 'guardian', appearance: 'crystal-guardian', name: 'Хранитель глубин', ...caveMap.location('guardian'), hp: 72, damage: 7, reward: 10, boss: 'final', spellReward: { skill: 'multiply', rank: 1 } },
+]
+
+const volcanoEnemies: readonly Enemy[] = [
+  { id: 'cinder-bat', appearance: 'cinder-bat', name: 'Пепельная мышь', ...volcanoMap.location('cinder-bat'), hp: 54, damage: 6, reward: 11 },
+  { id: 'lava-beetle', appearance: 'lava-beetle', name: 'Лавовый жук', ...volcanoMap.location('lava-beetle'), hp: 56, damage: 7, reward: 12 },
+  { id: 'ember-wisp', appearance: 'ember-wisp', name: 'Огонёк из пепла', ...volcanoMap.location('ember-wisp'), hp: 56, damage: 6, reward: 11 },
+  { id: 'bat-west', appearance: 'cinder-bat', name: 'Дымчатое крыло', ...volcanoMap.location('bat-west'), hp: 56, damage: 7, reward: 12 },
+  { id: 'beetle-west', appearance: 'lava-beetle', name: 'Обсидиановый жук', ...volcanoMap.location('beetle-west'), hp: 58, damage: 7, reward: 12 },
+  { id: 'wisp-bridge', appearance: 'ember-wisp', name: 'Страж переправы', ...volcanoMap.location('wisp-bridge'), hp: 60, damage: 7, reward: 13 },
+  { id: 'bat-south', appearance: 'cinder-bat', name: 'Огненное крыло', ...volcanoMap.location('bat-south'), hp: 58, damage: 6, reward: 12 },
+  { id: 'beetle-forge', appearance: 'lava-beetle', name: 'Дозорный кузницы', ...volcanoMap.location('beetle-forge'), hp: 62, damage: 7, reward: 13 },
+  { id: 'forge-golem', appearance: 'forge-golem', name: 'Кузнечный голем', ...volcanoMap.location('forge-golem'), hp: 84, damage: 8, reward: 18, boss: 'intermediate', spellReward: { skill: 'multiply', rank: 2 } },
+  { id: 'wisp-pass', appearance: 'ember-wisp', name: 'Дух перевала', ...volcanoMap.location('wisp-pass'), hp: 62, damage: 7, reward: 13 },
+  { id: 'bat-pass', appearance: 'cinder-bat', name: 'Крыло кальдеры', ...volcanoMap.location('bat-pass'), hp: 64, damage: 7, reward: 13 },
+  { id: 'beetle-east', appearance: 'lava-beetle', name: 'Камнеед', ...volcanoMap.location('beetle-east'), hp: 64, damage: 8, reward: 14 },
+  { id: 'wisp-east', appearance: 'ember-wisp', name: 'Блуждающая искра', ...volcanoMap.location('wisp-east'), hp: 64, damage: 7, reward: 13 },
+  { id: 'bat-north', appearance: 'cinder-bat', name: 'Багровая мышь', ...volcanoMap.location('bat-north'), hp: 66, damage: 8, reward: 14 },
+  { id: 'beetle-rim', appearance: 'lava-beetle', name: 'Страж жерла', ...volcanoMap.location('beetle-rim'), hp: 68, damage: 8, reward: 15 },
+  { id: 'wisp-rim', appearance: 'ember-wisp', name: 'Дух вершины', ...volcanoMap.location('wisp-rim'), hp: 68, damage: 8, reward: 15 },
+  { id: 'bat-summit', appearance: 'cinder-bat', name: 'Крыло вершины', ...volcanoMap.location('bat-summit'), hp: 70, damage: 8, reward: 15 },
+  { id: 'guardian', appearance: 'caldera-drake', name: 'Дракон кальдеры', ...volcanoMap.location('guardian'), hp: 108, damage: 9, reward: 25, boss: 'final' },
 ]
 
 export interface WorldConfig {
@@ -212,7 +242,7 @@ export interface WorldConfig {
   enemySheet: typeof enemies1
   enemies: readonly Enemy[]
   tavern: { exterior: string; bar: string; room: string; bartender: string; name: string }
-  unlock: Spell
+  gate?: { point: Point; opensAfter: string; label: string; message: string }
   groundOrigin: Point
 }
 
@@ -221,37 +251,44 @@ export const worlds = {
     name: 'Снежная долина', map: winterMap, tiles: winterTiles,
     enemySheet: enemies1, enemies: winterEnemies,
     tavern: { exterior: winterExterior, bar: winterBar, room: winterRoom, bartender: winterBartender, name: 'Снежный очаг' },
-    unlock: { skill: 'add', rank: 1 }, groundOrigin: { x: 5, y: 25 },
+    groundOrigin: { x: 5, y: 25 },
   },
   forest: {
     name: 'Лесная роща', map: forestMap, tiles: forestTiles,
     enemySheet: enemies2, enemies: forestEnemies,
     tavern: { exterior: forestExterior, bar: forestBar, room: forestRoom, bartender: forestBartender, name: 'Лесная таверна' },
-    unlock: { skill: 'subtract', rank: 1 }, groundOrigin: { x: 16, y: 25 },
+    groundOrigin: { x: 16, y: 25 },
   },
   jungle: {
     name: 'Изумрудные джунгли', map: jungleMap, tiles: jungleTiles,
     enemySheet: enemies3, enemies: jungleEnemies,
     tavern: { exterior: jungleExterior, bar: jungleBar, room: jungleRoom, bartender: jungleBartender, name: 'Пальмовый приют' },
-    unlock: { skill: 'compare', rank: 2 }, groundOrigin: { x: 15, y: 25 },
+    groundOrigin: { x: 15, y: 25 },
   },
   beach: {
     name: 'Лазурный берег', map: beachMap, tiles: beachTiles,
     enemySheet: enemies4, enemies: beachEnemies,
     tavern: { exterior: beachExterior, bar: beachBar, room: beachRoom, bartender: beachBartender, name: 'Морской фонарь' },
-    unlock: { skill: 'add', rank: 2 }, groundOrigin: { x: 13, y: 25 },
+    groundOrigin: { x: 13, y: 25 },
   },
   desert: {
     name: 'Янтарные барханы', map: desertMap, tiles: desertTiles,
     enemySheet: enemies5, enemies: desertEnemies,
     tavern: { exterior: desertExterior, bar: desertBar, room: desertRoom, bartender: desertBartender, name: 'Караванный приют' },
-    unlock: { skill: 'subtract', rank: 2 }, groundOrigin: { x: 10, y: 27 },
+    groundOrigin: { x: 10, y: 27 },
   },
   cave: {
     name: 'Аметистовые гроты', map: caveMap, tiles: caveTiles,
     enemySheet: enemies6, enemies: caveEnemies,
     tavern: { exterior: caveExterior, bar: caveBar, room: caveRoom, bartender: caveBartender, name: 'Подземный огонёк' },
-    unlock: { skill: 'multiply', rank: 1 }, groundOrigin: { x: 18, y: 25 },
+    groundOrigin: { x: 18, y: 25 },
+  },
+  volcano: {
+    name: 'Огненная кальдера', map: volcanoMap, tiles: volcanoTiles,
+    enemySheet: enemies7, enemies: volcanoEnemies,
+    tavern: { exterior: volcanoExterior, bar: volcanoBar, room: volcanoRoom, bartender: volcanoBartender, name: 'Медный уголь' },
+    gate: { point: volcanoMap.location('forge-gate'), opensAfter: 'forge-golem', label: 'Ворота кальдеры', message: 'Ворота откроются после победы над Кузнечным големом.' },
+    groundOrigin: { x: 48, y: 7 },
   },
 } satisfies Partial<Record<BiomeId, WorldConfig>>
 

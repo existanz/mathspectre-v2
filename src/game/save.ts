@@ -56,7 +56,8 @@ export function levelProgress(save: Save, id = save.biome): LevelProgress {
 }
 
 export function completed(save: Save, id = save.biome) {
-  return worlds[id].enemies.some(enemy => enemy.boss && levelProgress(save, id).defeated.includes(enemy.id))
+  const { defeated } = levelProgress(save, id)
+  return worlds[id].enemies.some(enemy => enemy.boss === 'final' && defeated.includes(enemy.id))
 }
 
 export function enterBiome(save: Save, id: WorldId) {
@@ -136,8 +137,9 @@ function restore(saved: Save): Save {
     if (!savedLevel) continue
     const level = restoreLevel(savedLevel)
     levels[id] = level
-    const world = worlds[id]
-    if (world.enemies.some(enemy => enemy.boss && level.defeated.includes(enemy.id))) grantSpell(spellRanks, world.unlock)
+    for (const { id: enemyId, spellReward } of worlds[id].enemies) {
+      if (spellReward && level.defeated.includes(enemyId)) grantSpell(spellRanks, spellReward)
+    }
   }
   levels[biome] ??= emptyLevel()
   const visited = Array.isArray(saved.visited) ? saved.visited.filter(isPlayable) : []
@@ -194,7 +196,7 @@ export function win(save: Save, enemy: Enemy, hp: number) {
     save.bag.potions += loot.potions
     delete level.stolen[enemy.id]
   }
-  if (enemy.boss) grantSpell(save.spellRanks, worlds[save.biome].unlock)
+  if (enemy.spellReward) grantSpell(save.spellRanks, enemy.spellReward)
 }
 
 export function lose(save: Save, enemy: Enemy) {

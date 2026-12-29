@@ -11,7 +11,7 @@ export const spells: Record<Skill, SpellDetails> = {
   compare: { name: 'Знак равновесия', skill: 'Сравнение', power: 8, upgradedPower: 12 },
   add: { name: 'Луч суммы', skill: 'Сложение', power: 16, upgradedPower: 28 },
   subtract: { name: 'Клинок разности', skill: 'Вычитание', power: 20, upgradedPower: 32 },
-  multiply: { name: 'Кристалл множества', skill: 'Умножение', power: 36 },
+  multiply: { name: 'Кристалл множества', skill: 'Умножение', power: 36, upgradedPower: 44 },
 }
 
 export function spellName({ skill, rank }: Spell) {
@@ -38,7 +38,8 @@ export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history:
   const wideAddition = skill === 'add' && rank === 2
   const wideSubtraction = skill === 'subtract' && rank === 2
   const multiplying = skill === 'multiply'
-  const limit = multiplying ? (difficulty === 'gentle' ? 8 : 10)
+  const wideMultiplication = multiplying && rank === 2
+  const limit = multiplying ? (wideMultiplication ? (advanced ? 20 : 16) : difficulty === 'gentle' ? 8 : 10)
     : wideAddition || wideSubtraction ? (difficulty === 'gentle' ? 15 : advanced ? 20 : 17)
     : difficulty === 'gentle' ? 5 : advanced ? 10 : 7
   const roll = (max: number) => Math.floor(Math.random() * (max + 1))
@@ -57,13 +58,14 @@ export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history:
   const standard: Task[] = []
   // Start with the second ten, then introduce crossing it.
   const first = wideSubtraction ? 11 : wideAddition && !advanced ? 10 : 0
-  const last = multiplying ? 5 : limit
+  const last = multiplying ? (wideMultiplication ? 10 : 5) : limit
   for (let a = first; a <= last; a++) {
     const bLimit = multiplying ? Math.min(last, Math.floor(limit / Math.max(1, a))) : skill === 'subtract' ? a : limit - a
     const minB = wideAddition ? Math.max(0, 11 - a) : 0
     const maxB = wideSubtraction ? (advanced ? 10 : a - 10) : wideAddition ? Math.min(a, bLimit) : bLimit
     for (let b = minB; b <= maxB; b++) {
       if (a === 0 && b === 0) continue
+      if (wideMultiplication && a * b <= 10) continue
       if (a === previousTask?.a && b === previousTask.b) continue
       const task = { skill, rank, a, b }
       const pool = isSimple(task) ? simple : standard
@@ -72,7 +74,7 @@ export function taskFor({ skill, rank }: Spell, difficulty: Difficulty, history:
   }
 
   const previousWasSimple = previousTask && isSimple(previousTask)
-  const pool = !previousWasSimple && Math.random() < .12 ? simple : standard
+  const pool = simple.length && !previousWasSimple && Math.random() < .12 ? simple : standard
   return pool[roll(pool.length - 1)]
 }
 

@@ -22,12 +22,26 @@ const objects = {
   ],
 } as const
 
-const roomFloorTop = 218
-const roomAisle = 322
-const roomFurniture = objects.room.map(({ x, y, width, height }) =>
-  new Phaser.Geom.Rectangle(x - width / 2, y - height / 2, width, height))
+const volcanoObjects = {
+  bar: [
+    { id: 'bartender', label: 'Бармен', x: 385, y: 162, width: 337, height: 128, foot: 244 },
+    { id: 'hearth', label: 'Очаг', x: 149, y: 172, width: 122, height: 100, foot: 242 },
+    { id: 'upstairs', label: 'В комнату', x: 607, y: 148, width: 82, height: 140, foot: 239 },
+    { id: 'door', label: 'Выход', x: 708, y: 166, width: 92, height: 122, foot: 243 },
+  ],
+  room: [
+    { id: 'bed', label: 'Кровать', x: 158, y: 170, width: 144, height: 138, foot: 254 },
+    { id: 'safe', label: 'Сейф', x: 511, y: 153, width: 76, height: 89, foot: 216 },
+    { id: 'downstairs', label: 'В бар', x: 680, y: 176, width: 150, height: 111, foot: 247 },
+  ],
+} as const
 
 export const tavernObjects = (area: TavernArea) => objects[area]
+
+const furnitureBounds = (room: typeof objects.room | typeof volcanoObjects.room) =>
+  room.map(({ x, y, width, height }) => new Phaser.Geom.Rectangle(x - width / 2, y - height / 2, width, height))
+const roomFurniture = furnitureBounds(objects.room)
+const volcanoFurniture = furnitureBounds(volcanoObjects.room)
 
 export default class Tavern extends Phaser.Scene {
   private walk?: Phaser.Tweens.TweenChain
@@ -35,6 +49,8 @@ export default class Tavern extends Phaser.Scene {
   private motion = true
   private area: TavernArea = 'bar'
   private biome: WorldId = 'winter'
+  private get areaObjects() { return (this.biome === 'volcano' ? volcanoObjects : objects)[this.area] }
+  private get furniture() { return this.biome === 'volcano' ? volcanoFurniture : roomFurniture }
 
   init({ biome }: { biome: WorldId }) { this.biome = biome }
 
@@ -61,7 +77,7 @@ export default class Tavern extends Phaser.Scene {
     }
     this.walker = hero(this, area === 'room' ? 632 : 610, area === 'room' ? 318 : 278, motion)
       .setDisplaySize(72, 72).setOrigin(.5, .61).setDepth(2)
-    for (const object of objects[area]) {
+    for (const object of this.areaObjects) {
       const { id, label, x, y, width, height, foot } = object
       const hit = this.add.rectangle(x, y, width, height, 0x000000, 0)
         .setInteractive({ useHandCursor: true })
@@ -84,18 +100,18 @@ export default class Tavern extends Phaser.Scene {
   }
 
   visit(id: string) {
-    const object = objects[this.area].find(entry => entry.id === id)
+    const object = this.areaObjects.find(entry => entry.id === id)
     if (object) {
       this.walkTo(object.x, object.foot, () => this.game.events.emit('canvas-action', 'tavern:' + id))
     }
   }
 
   private walkOnFloor(pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) {
-    const floorTop = this.area === 'room' ? roomFloorTop : 246
+    const floorTop = this.biome === 'volcano' ? (this.area === 'room' ? 197 : 226) : this.area === 'room' ? 218 : 246
     if (hits.length || pointer.y < floorTop) return
     const x = Phaser.Math.Clamp(pointer.x, 40, 728)
     const y = Phaser.Math.Clamp(pointer.y, floorTop, 388)
-    if (this.area === 'room' && roomFurniture.some(furniture => furniture.contains(x, y))) return
+    if (this.area === 'room' && this.furniture.some(furniture => furniture.contains(x, y))) return
     this.walkTo(x, y)
   }
 
@@ -104,7 +120,8 @@ export default class Tavern extends Phaser.Scene {
     this.walk?.stop()
     const direct = new Phaser.Geom.Line(walker.x, walker.y, x, y)
     const blocked = this.area === 'room' &&
-      roomFurniture.some(furniture => Phaser.Geom.Intersects.LineToRectangle(direct, furniture))
+      this.furniture.some(furniture => Phaser.Geom.Intersects.LineToRectangle(direct, furniture))
+    const roomAisle = this.biome === 'volcano' ? 264 : 322
     const points = blocked ? [{ x: walker.x, y: roomAisle }, { x, y: roomAisle }, { x, y }] : [{ x, y }]
     let previous = { x: walker.x, y: walker.y }
     const legs = points.map(point => {

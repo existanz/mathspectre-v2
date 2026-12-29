@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { showHealthChange } from './floating-number'
 import { neighborBiome, worlds } from '../game/world'
-import type { Enemy, Point, WorldId } from '../game/world'
+import type { Enemy, Point, WorldConfig, WorldId } from '../game/world'
 import { hudHeight } from './hud'
 import { preloadSounds } from './audio'
 import { paintWorld, preloadArt, tileSize } from './art'
@@ -47,12 +47,22 @@ interface Landmark {
 export default class World extends Phaser.Scene {
   private initial: WorldStart
   private biome: WorldId
-  private get config() { return worlds[this.biome] }
+  private get config(): WorldConfig { return worlds[this.biome] }
   get enemySheet() { return this.config.enemySheet }
   private get map() { return this.config.map }
   private get tavern() { return this.map.location('tavern') }
-  private get blockedLandmarks() { return [this.tavern, ...this.landmarks.map(landmark => landmark.point)] }
+  private get closedGate() {
+    const gate = this.config.gate
+    return gate && !this.defeated.includes(gate.opensAfter) ? gate : undefined
+  }
+  private get blockedLandmarks() {
+    const blocked = [this.tavern, ...this.landmarks.map(landmark => landmark.point)]
+    if (this.closedGate) blocked.push(this.closedGate.point)
+    return blocked
+  }
   private landmarks: Landmark[] = []
+  private gateView?: Phaser.GameObjects.Container
+  private gateLabel?: Phaser.GameObjects.Text
   ready = false
   private hero!: Phaser.GameObjects.Sprite
   private position: Point = { x: 0, y: 0 }
@@ -85,6 +95,8 @@ export default class World extends Phaser.Scene {
     this.queued = undefined
     this.direction = { x: 0, y: 0 }
     this.landmarks = []
+    this.gateView = undefined
+    this.gateLabel = undefined
     this.patrols = []
   }
 
@@ -114,6 +126,7 @@ export default class World extends Phaser.Scene {
       const destination = neighborBiome(this.biome, direction)
       if (destination) this.addLandmark(`passage:${destination.id}`, destination.passage, direction === 1 ? 'exit-next' : 'exit-prev', '#c4e3ff')
     }
+    this.createGate()
     this.patrols = this.config.enemies.map((nmy, i) => {
       const corners = [
         { x: nmy.x + 2, y: nmy.y }, { x: nmy.x + 2, y: nmy.y + 2 },
@@ -124,9 +137,10 @@ export default class World extends Phaser.Scene {
         const segment = this.map.routeTo(route[route.length - 1], corner, this.blockedLandmarks)
         route.push(...segment)
       }
-      const sprite = enemy(this, this.enemySheet, nmy.appearance, center(nmy.x), center(nmy.y), this.motion)
-      if (nmy.boss) sprite.setDisplaySize(56, 56).setOrigin(.5, .65)
-      const labelOffset = nmy.boss ? 46 : 29
+      const baseSize = nmy.boss ? 56 : 32
+      const sprite = enemy(this, this.enemySheet, nmy.appearance, center(nmy.x), center(nmy.y), this.motion, baseSize)
+      if (nmy.boss) sprite.setOrigin(.5, .65)
+      const labelOffset = (nmy.boss ? 46 : 29) + (sprite.displayHeight - baseSize) * sprite.originY
       return {
         enemy: nmy,
         sprite,
@@ -155,7 +169,9 @@ export default class World extends Phaser.Scene {
       const enemy = patrol && cellAt(patrol.sprite.x, patrol.sprite.y)
       const clickedTavern = this.tavernLabel.getBounds().contains(x, y) || tavernExterior.getBounds().contains(x, y)
       const landmark = this.landmarks.find(({ label }) => label.getBounds().contains(x, y))
-      const destination = enemy ?? landmark?.point ?? (clickedTavern ? tavern :
+      const gate = this.closedGate
+      const clickedGate = gate && (this.gateLabel?.getBounds().contains(x, y) || this.gateView?.getBounds().contains(x, y))
+      const destination = enemy ?? landmark?.point ?? (clickedGate ? gate.point : undefined) ?? (clickedTavern ? tavern :
         { x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) })
       this.queued = undefined
       this.path = this.map.routeTo(this.stepping?.target ?? this.position, destination, [...this.blockedLandmarks, ...active.map(({ sprite }) => cellAt(sprite.x, sprite.y))])
@@ -166,6 +182,17 @@ export default class World extends Phaser.Scene {
       this.input.off('pointerdown', onPointer)
     })
     this.ready = true
+  }
+
+  private createGate() {
+    const gate = this.config.gate
+    if (!gate) return
+    const x = center(gate.point.x), y = center(gate.point.y)
+    const frame = this.add.rectangle(0, -6, 34, 30, 0x372a25).setStrokeStyle(3, 0x7d503b)
+    const bars = [-11, -4, 4, 11].map(offset => this.add.rectangle(offset, -7, 3, 26, 0xc07d53))
+    const latch = this.add.rectangle(0, -4, 8, 8, 0xe7a652).setStrokeStyle(1, 0x6d432e)
+    this.gateView = this.add.container(x, y, [frame, ...bars, latch])
+    this.gateLabel = this.label(gate.label, gate.point, '#ffd7a1', 42)
   }
 
   private addLandmark(action: string, name: string, marker: string, color: string) {
@@ -184,6 +211,8 @@ export default class World extends Phaser.Scene {
 
   sync(defeated: string[]) {
     this.defeated = defeated
+    this.gateView?.setVisible(!!this.closedGate)
+    this.gateLabel?.setVisible(!!this.closedGate)
     for (const patrol of this.patrols) {
       const visible = !defeated.includes(patrol.enemy.id)
       if (visible && !patrol.sprite.visible) {
@@ -378,6 +407,12 @@ export default class World extends Phaser.Scene {
 
   private beginStep(target: Point) {
     if (!this.map.canStep(this.position, target)) return false
+    const gate = this.closedGate
+    if (gate && gate.point.x === target.x && gate.point.y === target.y) {
+      this.path = []
+      this.game.events.emit('world-landmark', 'locked-gate')
+      return true
+    }
     const patrol = this.patrols.find(({ sprite }) => {
       const cell = cellAt(sprite.x, sprite.y)
       return sprite.visible && cell.x === target.x && cell.y === target.y

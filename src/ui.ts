@@ -6,7 +6,7 @@ import type { Attempt, Difficulty, Skill, Spell } from './game/math'
 import { arithmeticSigns, compareKeys, comparisonHint, helpControl, multiplicationHint, numberKeys, numberLine, Question } from './game/question'
 import { completed, enterBiome, levelProgress, lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/save'
 import { biomes, firstBiome, isPlayable, neighborBiome, worlds } from './game/world'
-import type { Enemy, Point, WorldId } from './game/world'
+import type { Enemy, Point, WorldConfig, WorldId } from './game/world'
 import type World from './scenes/world'
 import { inventoryFrame } from './scenes/actions'
 import type Actions from './scenes/actions'
@@ -125,7 +125,7 @@ export class GameUI {
   private get tavernScene() { return this.game.scene.getScene('Tavern') as Tavern }
   private get save() { return this.store.state }
   private get world() { return this.game.scene.getScene('World') as World }
-  private get config() { return worlds[this.save.biome] }
+  private get config(): WorldConfig { return worlds[this.save.biome] }
   private get progress() { return levelProgress(this.save) }
   private get tavern() { return this.config.map.location('tavern') }
   private get bedside() { return { x: this.tavern.x, y: this.tavern.y + 1 } }
@@ -139,6 +139,9 @@ export class GameUI {
       this.screen = 'worldmap'
       this.notice = ''
       this.game.scene.start('WorldMap', { current: this.save.biome, visited: this.save.visited })
+    } else if (action === 'locked-gate') {
+      this.notice = this.config.gate?.message ?? ''
+      this.noticeRevision++
     } else if (action.startsWith('passage:')) {
       const target = action.slice(8)
       const next = neighborBiome(this.save.biome, 1)
@@ -394,13 +397,7 @@ export class GameUI {
       })
       this.animateCast(projectileFor(attempt), attempt.solved ? 'hit' : 'miss', () => {
         if (battle.hp <= 0) {
-          const spell = this.config.unlock
-          const change = spell.rank === 2 ? 'Улучшено' : 'Открыто'
-          const next = isPlayable(neighborBiome(this.save.biome, 1)?.id ?? '') ? 'Проход в следующий биом открыт.' : 'Заклинание доступно в книге.'
-          const reward = battle.enemy.boss
-            ? `${change} заклинание «${spellName(spell)}». ${skillLabel(spell)}. Здоровье восстановилось. ${next}`
-            : `${battle.enemy.name} побеждён. Получено монет: ${battle.enemy.reward}.`
-          this.returnWorld(reward)
+          this.returnWorld(this.victoryNotice(battle.enemy))
         } else {
           const correct = attempt.skill === 'compare' ? `${attempt.a} ${answerFor(attempt)} ${attempt.b}. ` : ''
           this.prepareEnemyTurn(damage ? '' : `${correct}Заклинание рассеялось.`)
@@ -408,6 +405,18 @@ export class GameUI {
       }, damage)
     }
     this.render(true)
+  }
+
+  private victoryNotice(enemy: Enemy) {
+    if (enemy.spellReward) {
+      const spell = enemy.spellReward
+      const change = spell.rank === 2 ? 'Улучшено' : 'Открыто'
+      const next = enemy.id === this.config.gate?.opensAfter ? 'Ворота кальдеры открылись.'
+        : isPlayable(neighborBiome(this.save.biome, 1)?.id ?? '') ? 'Проход в следующий биом открыт.' : 'Заклинание доступно в книге.'
+      return `${change} заклинание «${spellName(spell)}». ${skillLabel(spell)}. Здоровье восстановилось. ${next}`
+    }
+    if (enemy.boss === 'final') return `${enemy.name} побеждён. Все семь биомов пройдены! Здоровье восстановилось.`
+    return `${enemy.name} побеждён. Получено монет: ${enemy.reward}.`
   }
 
   private run(action: string) {
