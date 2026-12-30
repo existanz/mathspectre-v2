@@ -1,5 +1,6 @@
 import winterArt from '../assets/level1/puzzle.png'
 import forestArt from '../assets/level2/puzzle.png'
+import jungleArt from '../assets/level3/puzzle.png'
 import type { Point, WorldId } from './world'
 
 export const puzzleSize = { width: 420, height: 280 }
@@ -14,7 +15,7 @@ export interface PuzzleDefinition {
   title: string
   artwork: string
   pieces: readonly PuzzlePiece[]
-  celebration?: 'snowball' | 'campfire'
+  celebration?: 'snowball' | 'campfire' | 'ripples'
 }
 
 export interface PuzzleProgress {
@@ -86,6 +87,18 @@ const forestPieces = gridPieces(4, 2, [
   { enemyId: 'root-south', slot: 'Нижний правый угол' },
 ])
 
+const junglePieces = gridPieces(3, 3, [
+  { enemyId: 'orchid-north', slot: 'Верхний левый угол' },
+  { enemyId: 'vine-west', slot: 'Сверху посередине' },
+  { enemyId: 'vine-east', slot: 'Верхний правый угол' },
+  { enemyId: 'chameleon-north', slot: 'Слева посередине' },
+  { enemyId: 'chameleon', slot: 'Центр' },
+  { enemyId: 'guardian', slot: 'Справа посередине' },
+  { enemyId: 'vine', slot: 'Нижний левый угол' },
+  { enemyId: 'orchid', slot: 'Снизу посередине' },
+  { enemyId: 'chameleon-east', slot: 'Нижний правый угол' },
+])
+
 export const puzzles: Partial<Record<WorldId, PuzzleDefinition>> = {
   winter: {
     title: 'Снежки в долине',
@@ -104,5 +117,11 @@ export const puzzles: Partial<Record<WorldId, PuzzleDefinition>> = {
     artwork: forestArt,
     celebration: 'campfire',
     pieces: [5, 2, 7, 0, 3, 6, 1, 4].map(index => forestPieces[index]),
+  },
+  jungle: {
+    title: 'Качели у водопада',
+    artwork: jungleArt,
+    celebration: 'ripples',
+    pieces: [5, 6, 1, 8, 3, 0, 7, 2, 4].map(index => junglePieces[index]),
   },
 }

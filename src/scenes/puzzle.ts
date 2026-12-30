@@ -108,7 +108,9 @@ export default class Puzzle extends Phaser.Scene {
     const effect = this.add.graphics().setDepth(3)
     this.effect = effect
     this.guides.setDepth(2)
-    const draw = style === 'snowball' ? this.snowball(effect) : (progress: number) => this.drawSparks(effect, progress)
+    const draw = style === 'snowball' ? this.snowball(effect)
+      : style === 'campfire' ? (progress: number) => this.drawSparks(effect, progress)
+      : (progress: number) => this.drawRipples(effect, progress)
     this.celebration = this.tweens.addCounter({
       from: 0, to: 1, duration: 2000,
       onUpdate: tween => {
@@ -162,6 +164,19 @@ export default class Puzzle extends Phaser.Scene {
       const y = board.y + 166 - (45 + (i % 6) * 8) * rise
       const opacity = Math.min(1, rise * 9) * (1 - rise)
       effect.fillStyle(i % 3 === 0 ? 0xffe6a1 : 0xf6a95c, opacity).fillCircle(x, y, (1.3 + i % 3 * .55) * (1 - .5 * rise))
+    }
+  }
+
+  private drawRipples(effect: Phaser.GameObjects.Graphics, progress: number) {
+    const x = board.x + 207
+    const y = board.y + 232
+    for (let i = 0; i < 4; i++) {
+      const age = (progress - .1 - i * .12) / .55
+      if (age <= 0 || age >= 1) continue
+      const width = 12 + 96 * (1 - (1 - age) ** 2)
+      const opacity = Math.min(1, age * 8) * (1 - age)
+      effect.lineStyle(2 - age, i % 2 === 0 ? 0xcdfcf4 : 0x8fe7e5, opacity)
+        .strokeEllipse(x, y, width, width * .32)
     }
   }
 
