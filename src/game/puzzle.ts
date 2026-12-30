@@ -1,4 +1,5 @@
 import winterArt from '../assets/level1/puzzle.png'
+import forestArt from '../assets/level2/puzzle.png'
 import type { Point, WorldId } from './world'
 
 export const puzzleSize = { width: 420, height: 280 }
@@ -13,6 +14,7 @@ export interface PuzzleDefinition {
   title: string
   artwork: string
   pieces: readonly PuzzlePiece[]
+  celebration?: 'snowball' | 'campfire'
 }
 
 export interface PuzzleProgress {
@@ -48,10 +50,47 @@ const southWest = seam(bottom, left, 16)
 const northWest = seam(left, top, -16)
 const reverse = (points: readonly Point[]) => [...points].reverse()
 
+function gridPieces(columns: number, rows: number, slots: readonly Omit<PuzzlePiece, 'outline'>[]): PuzzlePiece[] {
+  const width = puzzleSize.width / columns, height = puzzleSize.height / rows
+  const point = (column: number, row: number): Point => ({ x: column * width, y: row * height })
+  const edge = (column: number, row: number, horizontal: boolean) => {
+    const start = point(column, row)
+    const end = point(column + Number(horizontal), row + Number(!horizontal))
+    const border = horizontal ? row === 0 || row === rows : column === 0 || column === columns
+    const direction = (column + row) % 2 === 0 ? 1 : -1
+    const depth = Math.min(width, height) * (.11 + ((column + 2 * row) % 3) * .025)
+    return border ? [start, end] : seam(start, end, depth * direction)
+  }
+  return slots.map((slot, index) => {
+    const column = index % columns, row = Math.floor(index / columns)
+    return {
+      ...slot,
+      outline: [
+        ...edge(column, row, true),
+        ...edge(column + 1, row, false),
+        ...reverse(edge(column, row + 1, true)),
+        ...reverse(edge(column, row, false)),
+      ],
+    }
+  })
+}
+
+const forestPieces = gridPieces(4, 2, [
+  { enemyId: 'root', slot: 'Верхний левый угол' },
+  { enemyId: 'shade', slot: 'Верхний ряд, вторая слева' },
+  { enemyId: 'guardian', slot: 'Верхний ряд, вторая справа' },
+  { enemyId: 'shade-east', slot: 'Верхний правый угол' },
+  { enemyId: 'moss-west', slot: 'Нижний левый угол' },
+  { enemyId: 'moss', slot: 'Нижний ряд, вторая слева' },
+  { enemyId: 'moss-east', slot: 'Нижний ряд, вторая справа' },
+  { enemyId: 'root-south', slot: 'Нижний правый угол' },
+])
+
 export const puzzles: Partial<Record<WorldId, PuzzleDefinition>> = {
   winter: {
     title: 'Снежки в долине',
     artwork: winterArt,
+    celebration: 'snowball',
     pieces: [
       { enemyId: 'ice-spirit', slot: 'Нижний левый угол', outline: [{ x: 0, y: 280 }, ...westEdge, ...reverse(southWest), ...reverse(southEdge)] },
       { enemyId: 'snowling-east', slot: 'Нижний правый угол', outline: [{ x: 420, y: 280 }, ...southEdge, ...reverse(southEast), ...reverse(eastEdge)] },
@@ -59,5 +98,11 @@ export const puzzles: Partial<Record<WorldId, PuzzleDefinition>> = {
       { enemyId: 'snowling', slot: 'Верхний левый угол', outline: [{ x: 0, y: 0 }, ...northEdge, ...reverse(northWest), ...reverse(westEdge)] },
       { enemyId: 'frost-imp', slot: 'Верхний правый угол', outline: [{ x: 420, y: 0 }, ...eastEdge, ...reverse(northEast), ...reverse(northEdge)] },
     ],
+  },
+  forest: {
+    title: 'Вечер у костра',
+    artwork: forestArt,
+    celebration: 'campfire',
+    pieces: [5, 2, 7, 0, 3, 6, 1, 4].map(index => forestPieces[index]),
   },
 }

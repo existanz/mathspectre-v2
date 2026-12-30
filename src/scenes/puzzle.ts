@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { puzzles, puzzleSize } from '../game/puzzle'
-import type { PuzzlePiece, PuzzleProgress } from '../game/puzzle'
+import type { PuzzleDefinition, PuzzlePiece, PuzzleProgress } from '../game/puzzle'
 import type { Point, WorldId } from '../game/world'
 import { viewHeight, viewWidth } from './art'
 
@@ -11,6 +11,7 @@ const gold = 0xf3cb88
 interface PuzzleStart {
   biome: WorldId
   progress: PuzzleProgress
+  motion: boolean
 }
 
 interface PieceView {
@@ -42,7 +43,7 @@ export default class Puzzle extends Phaser.Scene {
     if (puzzle && !this.textures.exists(this.artKey)) this.load.image(this.artKey, puzzle.artwork)
   }
 
-  create({ progress }: PuzzleStart) {
+  create({ progress, motion }: PuzzleStart) {
     const puzzle = puzzles[this.biome]
     if (!puzzle) return
     this.input.dragDistanceThreshold = 6
@@ -61,11 +62,11 @@ export default class Puzzle extends Phaser.Scene {
 
     this.parts = puzzle.pieces.map((piece, index) => this.drawPiece(piece, index, puzzle.pieces.length))
     this.picture = this.add.image(board.x, board.y, this.artKey)
-      .setOrigin(0).setDisplaySize(board.width, board.height)
+      .setOrigin(0).setDisplaySize(board.width, board.height).setVisible(false)
     this.add.zone(board.x, board.y, board.width, board.height).setOrigin(0).setInteractive()
       .on('pointerdown', (pointer: Phaser.Input.Pointer) => this.chooseSlot(pointer))
     this.backButton()
-    this.updatePuzzle(progress)
+    this.updatePuzzle(progress, undefined, '', motion)
     this.events.once('shutdown', () => {
       this.parts = []
       this.picture = undefined
@@ -79,7 +80,8 @@ export default class Puzzle extends Phaser.Scene {
   updatePuzzle({ found, placed }: PuzzleProgress, selected?: string, message = '', motion = false) {
     if (!this.picture) return
     const complete = placed.length === this.parts.length
-    const celebrate = complete && !this.picture.visible && motion && this.biome === 'winter'
+    const celebration = puzzles[this.biome]?.celebration
+    const celebrate = complete && !this.picture.visible && motion && !!celebration
     this.picture.setVisible(complete)
     if (!motion && this.celebration) this.finishCelebration()
     this.guides.setVisible(!complete || celebrate || !!this.celebration)
@@ -99,51 +101,68 @@ export default class Puzzle extends Phaser.Scene {
       trayImage.setVisible(available)
       boardImage.setVisible(onBoard && !complete)
     }
-    if (celebrate) this.playSnowball()
+    if (celebrate) this.playCelebration(celebration)
   }
 
-  private playSnowball() {
-    const start = new Phaser.Math.Vector2(board.x + 328, board.y + 75)
-    const control = new Phaser.Math.Vector2(board.x + 245, board.y + 4)
-    const landing = new Phaser.Math.Vector2(board.x + 136, board.y + 183)
-    const arc = new Phaser.Curves.QuadraticBezier(start, control, landing)
+  private playCelebration(style: NonNullable<PuzzleDefinition['celebration']>) {
     const effect = this.add.graphics().setDepth(3)
     this.effect = effect
     this.guides.setDepth(2)
-    const launch = .12
-    const impact = .63
+    const draw = style === 'snowball' ? this.snowball(effect) : (progress: number) => this.drawSparks(effect, progress)
     this.celebration = this.tweens.addCounter({
       from: 0, to: 1, duration: 2000,
       onUpdate: tween => {
         const progress = tween.getValue() ?? 0
         this.guides.setAlpha(Math.max(0, 1 - progress / .23))
         effect.clear()
-        if (progress < launch) return
-        if (progress < impact) {
-          const travel = (progress - launch) / (impact - launch)
-          const { x, y } = arc.getPoint(travel)
-          effect.fillStyle(0x9ac9df).fillCircle(x, y, 7)
-          effect.fillStyle(0xf4fcff).fillCircle(x - 1, y - 1, 5.5)
-          effect.fillStyle(0xffffff).fillCircle(x - 2.5, y - 3, 1.8)
-          return
-        }
-
-        const dust = (progress - impact) / (1 - impact)
-        const spread = 1 - (1 - dust) ** 2
-        for (let i = 0; i < 13; i++) {
-          const angle = i * (2 * Math.PI / 13)
-          const distance = (16 + (i % 4) * 7) * spread
-          const x = landing.x + Math.cos(angle) * distance
-          const y = landing.y + Math.sin(angle) * distance * .72 + 9 * dust ** 2
-          const size = (1.7 + (i % 3)) * (1 - .55 * dust)
-          effect.fillStyle(i % 3 === 0 ? 0xb5e7f8 : 0xf6fdff, (1 - dust) * .9).fillCircle(x, y, size)
-        }
+        draw(progress)
       },
       onComplete: () => {
         this.celebration = undefined
         this.finishCelebration()
       },
     })
+  }
+
+  private snowball(effect: Phaser.GameObjects.Graphics) {
+    const start = new Phaser.Math.Vector2(board.x + 328, board.y + 75)
+    const control = new Phaser.Math.Vector2(board.x + 245, board.y + 4)
+    const landing = new Phaser.Math.Vector2(board.x + 136, board.y + 183)
+    const arc = new Phaser.Curves.QuadraticBezier(start, control, landing)
+    const launch = .12
+    const impact = .63
+    return (progress: number) => {
+      if (progress < launch) return
+      if (progress < impact) {
+        const { x, y } = arc.getPoint((progress - launch) / (impact - launch))
+        effect.fillStyle(0x9ac9df).fillCircle(x, y, 7)
+        effect.fillStyle(0xf4fcff).fillCircle(x - 1, y - 1, 5.5)
+        effect.fillStyle(0xffffff).fillCircle(x - 2.5, y - 3, 1.8)
+        return
+      }
+
+      const dust = (progress - impact) / (1 - impact)
+      const spread = 1 - (1 - dust) ** 2
+      for (let i = 0; i < 13; i++) {
+        const angle = i * (2 * Math.PI / 13)
+        const distance = (16 + (i % 4) * 7) * spread
+        const x = landing.x + Math.cos(angle) * distance
+        const y = landing.y + Math.sin(angle) * distance * .72 + 9 * dust ** 2
+        const size = (1.7 + (i % 3)) * (1 - .55 * dust)
+        effect.fillStyle(i % 3 === 0 ? 0xb5e7f8 : 0xf6fdff, (1 - dust) * .9).fillCircle(x, y, size)
+      }
+    }
+  }
+
+  private drawSparks(effect: Phaser.GameObjects.Graphics, progress: number) {
+    for (let i = 0; i < 15; i++) {
+      const rise = (progress - .1 - i * .013) / .7
+      if (rise < 0 || rise >= 1) continue
+      const x = board.x + 208 + (i % 5 - 2) * (4 + 8 * rise) + Math.sin(i + rise * 5) * 4
+      const y = board.y + 166 - (45 + (i % 6) * 8) * rise
+      const opacity = Math.min(1, rise * 9) * (1 - rise)
+      effect.fillStyle(i % 3 === 0 ? 0xffe6a1 : 0xf6a95c, opacity).fillCircle(x, y, (1.3 + i % 3 * .55) * (1 - .5 * rise))
+    }
   }
 
   private finishCelebration() {
@@ -177,12 +196,15 @@ export default class Puzzle extends Phaser.Scene {
       texture.refresh()
     }
 
-    const row = Math.floor(index / 2)
-    const rowSize = Math.min(2, total - row * 2)
-    const x = 611 + (index % 2 - (rowSize - 1) / 2) * 127
-    const y = 140 + row * 81
-    const tile = this.add.rectangle(x, y, 117, 70, 0x243941).setInteractive({ useHandCursor: true })
-    const trayImage = this.add.image(x, y, key).setScale(Math.min(103 / width, 59 / height))
+    const columns = total > 12 ? 4 : total > 6 ? 3 : 2
+    const row = Math.floor(index / columns)
+    const rowSize = Math.min(columns, total - row * columns)
+    const columnWidth = 254 / columns
+    const rowHeight = Math.min(81, 251 / Math.ceil(total / columns))
+    const x = 611 + (index % columns - (rowSize - 1) / 2) * columnWidth
+    const y = board.y + 7 + (row + .5) * rowHeight - 5.5
+    const tile = this.add.rectangle(x, y, columnWidth - 10, rowHeight - 11, 0x243941).setInteractive({ useHandCursor: true })
+    const trayImage = this.add.image(x, y, key).setScale(Math.min((columnWidth - 24) / width, (rowHeight - 22) / height))
     const boardImage = this.add.image(board.x + left, board.y + top, key).setOrigin(0)
     const shape = new Phaser.Geom.Polygon(outline.map(({ x, y }) => ({ x: board.x + x, y: board.y + y })))
 

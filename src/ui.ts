@@ -284,7 +284,7 @@ export class GameUI {
     this.selectedPuzzlePiece = undefined
     this.notice = ''
     this.screen = 'puzzle'
-    this.game.scene.start('Puzzle', { biome: this.save.biome, progress: this.progress.puzzle })
+    this.game.scene.start('Puzzle', { biome: this.save.biome, progress: this.progress.puzzle, motion: this.save.motion })
   }
 
   private closePuzzle() {
