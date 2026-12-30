@@ -108,9 +108,14 @@ export default class Puzzle extends Phaser.Scene {
     const effect = this.add.graphics().setDepth(3)
     this.effect = effect
     this.guides.setDepth(2)
-    const draw = style === 'snowball' ? this.snowball(effect)
-      : style === 'campfire' ? (progress: number) => this.drawSparks(effect, progress)
-      : (progress: number) => this.drawRipples(effect, progress)
+    const draw = style === 'snowball' ? this.snowball(effect) : {
+      campfire: this.drawSparks,
+      ripples: this.drawRipples,
+      surf: this.drawSurf,
+      kite: this.drawKiteTail,
+      crystals: this.drawCrystalGlints,
+      lanterns: this.drawLanterns,
+    }[style].bind(this, effect)
     this.celebration = this.tweens.addCounter({
       from: 0, to: 1, duration: 2000,
       onUpdate: tween => {
@@ -180,6 +185,64 @@ export default class Puzzle extends Phaser.Scene {
     }
   }
 
+  private drawSurf(effect: Phaser.GameObjects.Graphics, progress: number) {
+    for (let i = 0; i < 19; i++) {
+      const age = (progress - .1 - i * .013) / .64
+      if (age <= 0 || age >= 1) continue
+      const x = board.x + 267 + (i % 5 - 2) * 7 + (46 + i % 4 * 13) * age
+      const y = board.y + 173 + (i % 4 - 1) * 5 - Math.sin(Math.PI * age) * (12 + i % 6 * 5)
+      const opacity = Math.min(1, age * 10) * (1 - age)
+      effect.fillStyle(i % 3 === 0 ? 0xb5f2ee : 0xf2fcff, opacity)
+        .fillCircle(x, y, (1.5 + i % 3 * .55) * (1 - age * .43))
+    }
+  }
+
+  private drawKiteTail(effect: Phaser.GameObjects.Graphics, progress: number) {
+    const x = board.x + 205, y = board.y + 74
+    const opacity = Math.sin(Math.PI * progress)
+    for (let ribbon = 0; ribbon < 2; ribbon++) {
+      effect.lineStyle(2 - ribbon * .5, ribbon === 0 ? 0xffc165 : 0xff8a59, opacity)
+      effect.beginPath().moveTo(x, y)
+      for (let point = 1; point <= 13; point++) {
+        const distance = point / 13
+        const bend = Math.sin(distance * 5.2 - progress * 10 + ribbon * 1.3) * 12 * distance
+        effect.lineTo(x + distance * (30 + ribbon * 8) + bend, y + distance * (34 - ribbon * 4))
+      }
+      effect.strokePath()
+    }
+  }
+
+  private drawCrystalGlints(effect: Phaser.GameObjects.Graphics, progress: number) {
+    const crystals = [{ x: 35, y: 70 }, { x: 393, y: 104 }, { x: 25, y: 236 }, { x: 200, y: 254 }]
+    for (const [i, crystal] of crystals.entries()) {
+      const age = (progress - .07 - i * .13) / .46
+      if (age <= 0 || age >= 1) continue
+      const glow = Math.sin(Math.PI * age)
+      const radius = 3 + 9 * glow
+      const x = board.x + crystal.x, y = board.y + crystal.y
+      effect.lineStyle(1.7, i % 2 === 0 ? 0xd3ffff : 0xeddbff, glow * .85)
+        .lineBetween(x - radius, y, x + radius, y)
+        .lineBetween(x, y - radius, x, y + radius)
+      effect.fillStyle(0xffffff, glow * .92).fillCircle(x, y, 1.5 + glow * 2)
+    }
+  }
+
+  private drawLanterns(effect: Phaser.GameObjects.Graphics, progress: number) {
+    const lanterns = [{ x: 70, y: 228 }, { x: 156, y: 233 }, { x: 255, y: 234 }, { x: 368, y: 228 }]
+    for (const [i, lantern] of lanterns.entries()) {
+      const rise = (progress - .08 - i * .095) / .63
+      if (rise <= 0 || rise >= 1) continue
+      const x = board.x + lantern.x + Math.sin(i + rise * 3) * 8
+      const y = board.y + lantern.y - (87 + i * 8) * rise
+      const opacity = Math.min(1, rise * 7, (1 - rise) * 3)
+      const width = 8 - rise * 2
+      effect.fillStyle(0xff9f40, opacity * .24).fillCircle(x, y, width)
+      effect.fillStyle(0xe86b32, opacity).fillRoundedRect(x - width / 2, y - 5, width, 10, 2)
+      effect.fillStyle(0xffcf72, opacity).fillRect(x - 1.5, y - 3, 3, 7)
+      effect.fillStyle(0xfff0ac, opacity).fillRect(x - 1.5, y + 4, 3, 2)
+    }
+  }
+
   private finishCelebration() {
     this.celebration?.stop()
     this.celebration = undefined
@@ -211,7 +274,7 @@ export default class Puzzle extends Phaser.Scene {
       texture.refresh()
     }
 
-    const columns = total > 12 ? 4 : total > 6 ? 3 : 2
+    const columns = total > 12 ? 5 : total > 6 ? 3 : 2
     const row = Math.floor(index / columns)
     const rowSize = Math.min(columns, total - row * columns)
     const columnWidth = 254 / columns
@@ -219,7 +282,9 @@ export default class Puzzle extends Phaser.Scene {
     const x = 611 + (index % columns - (rowSize - 1) / 2) * columnWidth
     const y = board.y + 7 + (row + .5) * rowHeight - 5.5
     const tile = this.add.rectangle(x, y, columnWidth - 10, rowHeight - 11, 0x243941).setInteractive({ useHandCursor: true })
-    const trayImage = this.add.image(x, y, key).setScale(Math.min((columnWidth - 24) / width, (rowHeight - 22) / height))
+    const previewWidth = columnWidth - (columns === 5 ? 16 : 24)
+    const previewHeight = rowHeight - (columns === 5 ? 17 : 22)
+    const trayImage = this.add.image(x, y, key).setScale(Math.min(previewWidth / width, previewHeight / height))
     const boardImage = this.add.image(board.x + left, board.y + top, key).setOrigin(0)
     const shape = new Phaser.Geom.Polygon(outline.map(({ x, y }) => ({ x: board.x + x, y: board.y + y })))
 

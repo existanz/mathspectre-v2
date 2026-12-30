@@ -29,6 +29,16 @@ const healthWidth = 210
 const spellSize = 100
 const spellGap = 10
 const spellLeft = 20
+const hudRowY = 27
+const fullscreenX = viewWidth - 30
+const itemSpacing = 120
+const counterOffset = 22
+const itemCenters = {
+  coin: fullscreenX - 4 * itemSpacing,
+  potion: fullscreenX - 3 * itemSpacing,
+  puzzle: fullscreenX - 2 * itemSpacing,
+  page: fullscreenX - itemSpacing,
+}
 
 const { Interpolate, IntegerToColor } = Phaser.Display.Color
 const lowHealth = IntegerToColor(0xdb413e)
@@ -45,8 +55,6 @@ export default class Hud extends Phaser.Scene {
   private state?: HudState
   private values: Phaser.GameObjects.Text[] = []
   private healthFill?: Phaser.GameObjects.Rectangle
-  private bookButton?: Phaser.GameObjects.Rectangle
-  private potionButton?: Phaser.GameObjects.Rectangle
   private puzzleButton?: Phaser.GameObjects.Rectangle
   private puzzleCount?: Phaser.GameObjects.Text
   private choices = new Map<Skill, SpellChoice>()
@@ -60,26 +68,25 @@ export default class Hud extends Phaser.Scene {
   }
 
   create() {
-    this.add.rectangle(20, 27, healthWidth, 32, 0x141d20, .3)
+    this.add.rectangle(20, hudRowY, healthWidth, 32, 0x141d20, .3)
       .setOrigin(0, .5)
-    this.healthFill = this.add.rectangle(20, 27, healthWidth, 32).setOrigin(0, .5)
-    this.potionButton = this.add.rectangle(416, 5, 107, 44, 0x263936, 0).setOrigin(0)
-      .setInteractive({ useHandCursor: true })
-    this.potionButton.on('pointerover', () => this.potionButton?.setFillStyle(0x466763, .22))
-    this.potionButton.on('pointerout', () => this.potionButton?.setFillStyle(0x263936, 0))
-    this.potionButton.on('pointerdown', () => this.game.events.emit('canvas-action', 'heal'))
-    this.bookButton = this.add.rectangle(566, 5, 116, 44, 0x263936, 0).setOrigin(0)
-      .setInteractive({ useHandCursor: true })
-    this.bookButton.on('pointerover', () => this.bookButton?.setFillStyle(0x466763, .22))
-    this.bookButton.on('pointerout', () => this.bookButton?.setFillStyle(0x263936, 0))
-    this.bookButton.on('pointerdown', () => this.game.events.emit('canvas-action', 'spellbook'))
-    this.add.image(256, 27, hudIconsKey, hudIconFrames.coin)
-    this.add.image(434, 27, hudIconsKey, hudIconFrames.potion)
-    this.add.image(590, 27, hudIconsKey, hudIconFrames.page)
-    const value = (x: number) => this.text(x, 27, '', 22, '#fff3da')
+    this.healthFill = this.add.rectangle(20, hudRowY, healthWidth, 32).setOrigin(0, .5)
+    this.createItemButton(itemCenters.potion, 'heal').setInteractive({ useHandCursor: true })
+    this.createItemButton(itemCenters.page, 'spellbook').setInteractive({ useHandCursor: true })
+    this.puzzleButton = this.createItemButton(itemCenters.puzzle, 'puzzle')
+    this.add.image(itemCenters.coin, hudRowY, hudIconsKey, hudIconFrames.coin)
+    this.add.image(itemCenters.potion, hudRowY, hudIconsKey, hudIconFrames.potion)
+    this.add.image(itemCenters.puzzle, hudRowY, hudIconsKey, hudIconFrames.puzzle)
+    this.add.image(itemCenters.page, hudRowY, hudIconsKey, hudIconFrames.page)
+    const value = (x: number) => this.text(x, hudRowY, '', 22, '#fff3da')
       .setOrigin(0, .5).setStroke('#10191a', 5)
-    this.values = [value(20 + healthWidth / 2).setOrigin(.5), value(279), value(459), value(615)]
-    this.createPuzzleButton()
+    this.values = [
+      value(20 + healthWidth / 2).setOrigin(.5),
+      value(itemCenters.coin + counterOffset),
+      value(itemCenters.potion + counterOffset),
+      value(itemCenters.page + counterOffset),
+    ]
+    this.puzzleCount = value(itemCenters.puzzle + counterOffset)
     this.createFullscreenButton()
     this.refresh()
   }
@@ -123,22 +130,18 @@ export default class Hud extends Phaser.Scene {
     this.healthFill.setDisplaySize(healthWidth * ratio, 32).setFillStyle(healthColor(ratio), .82)
   }
 
-  private createPuzzleButton() {
-    const button = this.add.rectangle(373, 27, 84, 44, 0x263936, 0)
-    this.puzzleButton = button
-    this.add.image(349, 27, hudIconsKey, hudIconFrames.puzzle)
-    this.puzzleCount = this.text(367, 27, '', 17, '#fff3da').setOrigin(0, .5).setStroke('#10191a', 5)
+  private createItemButton(iconX: number, action: 'heal' | 'puzzle' | 'spellbook') {
+    const button = this.add.rectangle(iconX + 33, hudRowY, 102, 44, 0x263936, 0)
     button.on('pointerover', () => button.setFillStyle(0x466763, .22))
     button.on('pointerout', () => button.setFillStyle(0x263936, 0))
-    button.on('pointerdown', () => this.game.events.emit('canvas-action', 'puzzle'))
+    button.on('pointerdown', () => this.game.events.emit('canvas-action', action))
+    return button
   }
 
   private createFullscreenButton() {
-    const x = viewWidth - 30
-    const y = 27
-    const button = this.add.rectangle(x, y, 44, 44, 0x263936, 0)
+    const button = this.add.rectangle(fullscreenX, hudRowY, 44, 44, 0x263936, 0)
       .setInteractive({ useHandCursor: true })
-    const icon = this.add.image(x, y, hudIconsKey, hudIconFrames.expand)
+    const icon = this.add.image(fullscreenX, hudRowY, hudIconsKey, hudIconFrames.expand)
     const draw = (active: boolean) => icon.setFrame(active ? hudIconFrames.collapse : hudIconFrames.expand)
     button.on('pointerover', () => button.setFillStyle(0x466763, .22))
     button.on('pointerout', () => button.setFillStyle(0x263936, 0))

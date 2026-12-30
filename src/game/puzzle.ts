@@ -1,6 +1,10 @@
 import winterArt from '../assets/level1/puzzle.png'
 import forestArt from '../assets/level2/puzzle.png'
 import jungleArt from '../assets/level3/puzzle.png'
+import beachArt from '../assets/level4/puzzle.png'
+import desertArt from '../assets/level5/puzzle.png'
+import caveArt from '../assets/level6/puzzle.png'
+import volcanoArt from '../assets/level7/puzzle.png'
 import type { Point, WorldId } from './world'
 
 export const puzzleSize = { width: 420, height: 280 }
@@ -15,7 +19,7 @@ export interface PuzzleDefinition {
   title: string
   artwork: string
   pieces: readonly PuzzlePiece[]
-  celebration?: 'snowball' | 'campfire' | 'ripples'
+  celebration?: 'snowball' | 'campfire' | 'ripples' | 'surf' | 'kite' | 'crystals' | 'lanterns'
 }
 
 export interface PuzzleProgress {
@@ -99,6 +103,17 @@ const junglePieces = gridPieces(3, 3, [
   { enemyId: 'chameleon-east', slot: 'Нижний правый угол' },
 ])
 
+const ninePieceTrayOrder = [4, 8, 2, 6, 0, 7, 3, 5, 1]
+
+function orderedGrid(columns: number, enemyIds: readonly string[], trayOrder: readonly number[]) {
+  const slots = enemyIds.map((enemyId, index) => ({
+    enemyId,
+    slot: `Ряд ${Math.floor(index / columns) + 1}, место ${index % columns + 1} слева`,
+  }))
+  const pieces = gridPieces(columns, enemyIds.length / columns, slots)
+  return trayOrder.map(index => pieces[index])
+}
+
 export const puzzles: Partial<Record<WorldId, PuzzleDefinition>> = {
   winter: {
     title: 'Снежки в долине',
@@ -123,5 +138,45 @@ export const puzzles: Partial<Record<WorldId, PuzzleDefinition>> = {
     artwork: jungleArt,
     celebration: 'ripples',
     pieces: [5, 6, 1, 8, 3, 0, 7, 2, 4].map(index => junglePieces[index]),
+  },
+  beach: {
+    title: 'Волна для короля',
+    artwork: beachArt,
+    celebration: 'surf',
+    pieces: orderedGrid(3, [
+      'tide-west', 'tide-gate', 'tide',
+      'crab-pier', 'crab-dunes', 'guardian',
+      'crab', 'hermit', 'hermit-north',
+    ], ninePieceTrayOrder),
+  },
+  desert: {
+    title: 'Змеи над оазисом',
+    artwork: desertArt,
+    celebration: 'kite',
+    pieces: orderedGrid(3, [
+      'sand-spirit', 'scarab-north', 'spirit-west',
+      'scorpion-east', 'scorpion-gate', 'guardian',
+      'scarab-west', 'scorpion', 'scarab',
+    ], ninePieceTrayOrder),
+  },
+  cave: {
+    title: 'Кристальный оркестр',
+    artwork: caveArt,
+    celebration: 'crystals',
+    pieces: orderedGrid(3, [
+      'bat-west', 'bat', 'bat-gate',
+      'wisp-north', 'guardian', 'crystal-wisp',
+      'crawler-bridge', 'crawler', 'crawler-east',
+    ], ninePieceTrayOrder),
+  },
+  volcano: {
+    title: 'Фонари над кальдерой',
+    artwork: volcanoArt,
+    celebration: 'lanterns',
+    pieces: orderedGrid(6, [
+      'bat-west', 'bat-north', 'cinder-bat', 'bat-pass', 'bat-summit', 'bat-south',
+      'ember-wisp', 'wisp-bridge', 'forge-golem', 'guardian', 'wisp-pass', 'wisp-east',
+      'beetle-west', 'lava-beetle', 'beetle-forge', 'wisp-rim', 'beetle-rim', 'beetle-east',
+    ], [10, 4, 0, 15, 7, 13, 2, 16, 5, 3, 11, 8, 17, 14, 9, 1, 6, 12]),
   },
 }
