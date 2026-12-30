@@ -2,6 +2,8 @@ import { spells } from './math'
 import type { Difficulty, RecordedAttempt, Skill, Spell, SpellRanks } from './math'
 import { firstBiome, isPlayable, worlds } from './world'
 import type { Enemy, WorldId } from './world'
+import { puzzles } from './puzzle'
+import type { PuzzleProgress } from './puzzle'
 
 const key = 'mathspectre-v2:1'
 export const maxHealth = 30
@@ -14,6 +16,7 @@ export interface LevelProgress {
   defeated: string[]
   roomRented: boolean
   checkpoint: string[] | null
+  puzzle: PuzzleProgress
 }
 
 export interface Save {
@@ -32,7 +35,7 @@ export interface Save {
   attempts: RecordedAttempt[]
 }
 
-type LegacySave = Omit<Save, 'version' | 'biome' | 'visited' | 'levels' | 'spellRanks' | 'musicVolume'> & LevelProgress & {
+type LegacySave = Omit<Save, 'version' | 'biome' | 'visited' | 'levels' | 'spellRanks' | 'musicVolume'> & Omit<LevelProgress, 'puzzle'> & {
   version: 1
   addition: boolean
 }
@@ -43,7 +46,9 @@ type VersionTwoSave = Omit<Save, 'version' | 'spellRanks' | 'musicVolume'> & {
 }
 
 const emptyBag = (): Bag => ({ coins: 0, potions: 0 })
-const emptyLevel = (): LevelProgress => ({ stolen: {}, defeated: [], roomRented: false, checkpoint: null })
+const emptyLevel = (): LevelProgress => ({
+  stolen: {}, defeated: [], roomRented: false, checkpoint: null, puzzle: { found: [], placed: [] },
+})
 const fresh = (): Save => ({
   version: 3, biome: firstBiome, visited: [firstBiome], levels: { [firstBiome]: emptyLevel() }, spellRanks: { compare: 1 },
   hp: maxHealth, bag: { coins: 3, potions: 1 }, safe: emptyBag(),
@@ -114,12 +119,20 @@ export class SaveStore {
   }
 }
 
-function restoreLevel(saved: Partial<LevelProgress>): LevelProgress {
+function restoreLevel(saved: Partial<LevelProgress>, biome: WorldId): LevelProgress {
+  const defeated = Array.isArray(saved.defeated) ? saved.defeated : []
+  const checkpoint = Array.isArray(saved.checkpoint) ? saved.checkpoint : null
+  const savedFound = Array.isArray(saved.puzzle?.found) ? saved.puzzle.found : []
+  const savedPlaced = Array.isArray(saved.puzzle?.placed) ? saved.puzzle.placed : []
+  const found = (puzzles[biome]?.pieces ?? [])
+    .map(piece => piece.enemyId)
+    .filter(id => savedFound.includes(id) || defeated.includes(id) || checkpoint?.includes(id))
   return {
     stolen: saved.stolen ?? {},
-    defeated: Array.isArray(saved.defeated) ? saved.defeated : [],
-    roomRented: saved.roomRented === true || Array.isArray(saved.checkpoint),
-    checkpoint: Array.isArray(saved.checkpoint) ? saved.checkpoint : null,
+    defeated,
+    roomRented: saved.roomRented === true || checkpoint !== null,
+    checkpoint,
+    puzzle: { found, placed: found.filter(id => savedPlaced.includes(id)) },
   }
 }
 
@@ -135,7 +148,7 @@ function restore(saved: Save): Save {
   for (const id of Object.keys(worlds).filter(isPlayable)) {
     const savedLevel = saved.levels?.[id]
     if (!savedLevel) continue
-    const level = restoreLevel(savedLevel)
+    const level = restoreLevel(savedLevel, id)
     levels[id] = level
     for (const { id: enemyId, spellReward } of worlds[id].enemies) {
       if (spellReward && level.defeated.includes(enemyId)) grantSpell(spellRanks, spellReward)
@@ -158,7 +171,7 @@ function restore(saved: Save): Save {
 
 function migrate(saved: LegacySave): Save {
   const { hp, bag, safe, difficulty, motion, soundVolume, attempts } = saved
-  const forest = restoreLevel(saved)
+  const forest = restoreLevel(saved, 'forest')
   const spellRanks: SpellRanks = { compare: 1 }
   if (saved.addition) spellRanks.add = 1
   return restore({
@@ -188,6 +201,9 @@ export function win(save: Save, enemy: Enemy, hp: number) {
   const level = levelProgress(save)
   if (level.defeated.includes(enemy.id)) return
   level.defeated.push(enemy.id)
+  if (puzzles[save.biome]?.pieces.some(piece => piece.enemyId === enemy.id) && !level.puzzle.found.includes(enemy.id)) {
+    level.puzzle.found.push(enemy.id)
+  }
   save.hp = enemy.boss ? maxHealth : hp
   save.bag.coins += enemy.reward
   const loot = level.stolen[enemy.id]
@@ -197,6 +213,11 @@ export function win(save: Save, enemy: Enemy, hp: number) {
     delete level.stolen[enemy.id]
   }
   if (enemy.spellReward) grantSpell(save.spellRanks, enemy.spellReward)
+}
+
+export function placePuzzlePiece(save: Save, enemyId: string) {
+  const { puzzle } = levelProgress(save)
+  if (puzzle.found.includes(enemyId) && !puzzle.placed.includes(enemyId)) puzzle.placed.push(enemyId)
 }
 
 export function lose(save: Save, enemy: Enemy) {

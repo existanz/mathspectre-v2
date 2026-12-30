@@ -33,7 +33,7 @@ export interface TavernInventory {
 }
 
 interface ActionState {
-  screen: 'world' | 'tavern' | 'battle' | 'practice' | 'spellbook' | 'worldmap'
+  screen: 'world' | 'tavern' | 'battle' | 'practice' | 'spellbook' | 'worldmap' | 'puzzle'
   question: boolean
   notice: string
   noticeRevision: number
@@ -65,7 +65,7 @@ export default class Actions extends Phaser.Scene {
     if (!this.drawn) return
     this.drawn.clear(true, true)
     this.showNotice(screen, question ? '' : notice, motion, noticeRevision)
-    if (screen === 'spellbook' || screen === 'worldmap') return
+    if (screen === 'spellbook' || screen === 'worldmap' || screen === 'puzzle') return
     if (screen === 'tavern') {
       if (inventory) this.showInventory(inventory)
       return

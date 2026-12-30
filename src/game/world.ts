@@ -147,6 +147,15 @@ const beachMap = new WorldMap(beachMapData)
 const desertMap = new WorldMap(desertMapData)
 const caveMap = new WorldMap(caveMapData)
 const volcanoMap = new WorldMap(volcanoMapData)
+
+const winterEnemies: readonly Enemy[] = [
+  { id: 'snowling', appearance: 'snowling', name: 'Снежок', ...winterMap.location('snowling'), hp: 12, damage: 2, reward: 4 },
+  { id: 'frost-imp', appearance: 'frost-imp', name: 'Морозный бесёнок', ...winterMap.location('frost-imp'), hp: 16, damage: 2, reward: 5 },
+  { id: 'ice-spirit', appearance: 'ice-spirit', name: 'Ледяной дух', ...winterMap.location('ice-spirit'), hp: 18, damage: 3, reward: 5 },
+  { id: 'snowling-east', appearance: 'snowling', name: 'Зимний голем', ...winterMap.location('snowling-east'), hp: 20, damage: 3, reward: 6 },
+  { id: 'guardian', appearance: 'ice-guardian', name: 'Хранитель льда', ...winterMap.location('guardian'), hp: 28, damage: 3, reward: 3, boss: 'final', spellReward: { skill: 'add', rank: 1 } },
+]
+
 const forestEnemies: readonly Enemy[] = [
   { id: 'moss', appearance: 'moss', name: 'Моховик', ...forestMap.location('moss'), hp: 18, damage: 3, reward: 4 },
   { id: 'root', appearance: 'root', name: 'Корешок', ...forestMap.location('root'), hp: 24, damage: 4, reward: 5 },
@@ -158,13 +167,6 @@ const forestEnemies: readonly Enemy[] = [
   { id: 'guardian', appearance: 'guardian', name: 'Хранитель рощи', ...forestMap.location('guardian'), hp: 36, damage: 5, reward: 0, boss: 'final', spellReward: { skill: 'subtract', rank: 1 } },
 ]
 
-const winterEnemies: readonly Enemy[] = [
-  { id: 'snowling', appearance: 'snowling', name: 'Снежок', ...winterMap.location('snowling'), hp: 12, damage: 2, reward: 4 },
-  { id: 'frost-imp', appearance: 'frost-imp', name: 'Морозный бесёнок', ...winterMap.location('frost-imp'), hp: 16, damage: 2, reward: 5 },
-  { id: 'ice-spirit', appearance: 'ice-spirit', name: 'Ледяной дух', ...winterMap.location('ice-spirit'), hp: 18, damage: 3, reward: 5 },
-  { id: 'snowling-east', appearance: 'snowling', name: 'Зимний голем', ...winterMap.location('snowling-east'), hp: 20, damage: 3, reward: 6 },
-  { id: 'guardian', appearance: 'ice-guardian', name: 'Хранитель льда', ...winterMap.location('guardian'), hp: 28, damage: 3, reward: 3, boss: 'final', spellReward: { skill: 'add', rank: 1 } },
-]
 
 const jungleEnemies: readonly Enemy[] = [
   { id: 'chameleon', appearance: 'chameleon', name: 'Хамелеон', ...jungleMap.location('chameleon'), hp: 26, damage: 4, reward: 6 },

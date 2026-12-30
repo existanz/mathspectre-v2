@@ -4,7 +4,8 @@ import { battleRules } from './game/battle'
 import { answerFor, skillLabel, spells, spellDamage, spellName, taskFor } from './game/math'
 import type { Attempt, Difficulty, Skill, Spell } from './game/math'
 import { arithmeticSigns, compareKeys, comparisonHint, helpControl, multiplicationHint, numberKeys, numberLine, Question } from './game/question'
-import { completed, enterBiome, levelProgress, lose, maxHealth, potionCost, roomCost, SaveStore, win } from './game/save'
+import { completed, enterBiome, levelProgress, lose, maxHealth, placePuzzlePiece, potionCost, roomCost, SaveStore, win } from './game/save'
+import { puzzles } from './game/puzzle'
 import { biomes, firstBiome, isPlayable, neighborBiome, worlds } from './game/world'
 import type { Enemy, Point, WorldConfig, WorldId } from './game/world'
 import type World from './scenes/world'
@@ -17,11 +18,12 @@ import type Tavern from './scenes/tavern'
 import type { TavernArea } from './scenes/tavern'
 import type Hud from './scenes/hud'
 import type Quiz from './scenes/quiz'
+import type Puzzle from './scenes/puzzle'
 import type { Arena, Lesson } from './scenes/arena'
 import { projectileFor } from './scenes/sprites'
 import type { Projectile } from './scenes/sprites'
 
-type Screen = 'world' | 'battle' | 'tavern' | 'practice' | 'spellbook' | 'worldmap'
+type Screen = 'world' | 'battle' | 'tavern' | 'practice' | 'spellbook' | 'worldmap' | 'puzzle'
 type Phase = 'choose' | 'attack' | 'guard'
 interface Battle {
   enemy: Enemy
@@ -50,6 +52,8 @@ export class GameUI {
   private battle: Battle | undefined
   private question: Question | undefined
   private lastQuestion: Question | undefined
+  private selectedPuzzlePiece?: string
+  private puzzleReturnScreen: 'world' | 'tavern' = 'world'
   private heldMovement = new Map<string, string>()
   private notice = ''
   private noticeRevision = 0
@@ -126,6 +130,13 @@ export class GameUI {
   private get save() { return this.store.state }
   private get world() { return this.game.scene.getScene('World') as World }
   private get config(): WorldConfig { return worlds[this.save.biome] }
+  private get puzzle() { return puzzles[this.save.biome] }
+  private get canTogglePuzzle() {
+    return !!this.puzzle && !this.animating && (this.screen === 'world' || this.screen === 'tavern' || this.screen === 'puzzle')
+  }
+  private get inTavern() {
+    return this.screen === 'tavern' || (this.screen === 'puzzle' && this.puzzleReturnScreen === 'tavern')
+  }
   private get progress() { return levelProgress(this.save) }
   private get tavern() { return this.config.map.location('tavern') }
   private get bedside() { return { x: this.tavern.x, y: this.tavern.y + 1 } }
@@ -179,6 +190,7 @@ export class GameUI {
   private startWorld(position: Point, notice: string) {
     const scene = this.overlayScene
     if (scene) this.game.scene.stop(scene)
+    if (this.screen === 'puzzle' && this.puzzleReturnScreen === 'tavern') this.game.scene.stop('Tavern')
     this.screen = 'world'
     this.tavernMenu = undefined
     this.question = undefined
@@ -190,7 +202,7 @@ export class GameUI {
   }
 
   private get overlayScene() {
-    return { world: '', battle: 'Arena', practice: 'Lesson', spellbook: 'Spellbook', tavern: 'Tavern', worldmap: 'WorldMap' }[this.screen]
+    return { world: '', battle: 'Arena', practice: 'Lesson', spellbook: 'Spellbook', tavern: 'Tavern', worldmap: 'WorldMap', puzzle: 'Puzzle' }[this.screen]
   }
 
   private encounter(enemy?: Enemy, ambush = false) {
@@ -259,6 +271,50 @@ export class GameUI {
     this.question = undefined
     this.notice = ''
     this.game.scene.start('Spellbook', { known: this.knownSpells.map(skill => this.spellFor(skill)) })
+  }
+
+  private openPuzzle() {
+    this.puzzleReturnScreen = this.screen === 'tavern' ? 'tavern' : 'world'
+    this.clearMovement()
+    if (this.puzzleReturnScreen === 'tavern') this.game.scene.sleep('Tavern')
+    else {
+      this.world.lock(true)
+      this.game.scene.sleep('World')
+    }
+    this.selectedPuzzlePiece = undefined
+    this.notice = ''
+    this.screen = 'puzzle'
+    this.game.scene.start('Puzzle', { biome: this.save.biome, progress: this.progress.puzzle })
+  }
+
+  private closePuzzle() {
+    if (this.puzzleReturnScreen === 'world') {
+      this.returnWorld()
+      return
+    }
+    this.game.scene.stop('Puzzle')
+    this.screen = 'tavern'
+    this.notice = ''
+    this.game.scene.wake('Tavern')
+  }
+
+  private selectPuzzlePiece(id: string) {
+    const { found, placed } = this.progress.puzzle
+    if (!found.includes(id) || placed.includes(id)) return
+    this.selectedPuzzlePiece = id
+    this.notice = ''
+  }
+
+  private choosePuzzleSlot(id: string) {
+    const piece = this.selectedPuzzlePiece
+    if (!piece || !this.puzzle?.pieces.some(slot => slot.enemyId === id)) return
+    if (piece !== id) {
+      this.notice = 'Попробуй другое место.'
+      return
+    }
+    this.store.update(save => placePuzzlePiece(save, piece))
+    this.selectedPuzzlePiece = undefined
+    this.notice = ''
   }
 
   private startPractice(skill: Skill) {
@@ -390,6 +446,7 @@ export class GameUI {
       } else this.animateCast('enemy', 'hit', () => this.takeHit(attempt), this.battle!.rules.damage)
     } else {
       const battle = this.battle!
+      const foundBefore = this.progress.puzzle.found.length
       battle.hp -= damage
       this.store.update(save => {
         save.attempts.push(attempt)
@@ -397,7 +454,12 @@ export class GameUI {
       })
       this.animateCast(projectileFor(attempt), attempt.solved ? 'hit' : 'miss', () => {
         if (battle.hp <= 0) {
-          this.returnWorld(this.victoryNotice(battle.enemy))
+          const found = this.progress.puzzle.found.length
+          const total = this.puzzle?.pieces.length
+          const reward = total && found > foundBefore
+            ? found === total ? 'Все детали найдены! Открой пазл, чтобы собрать картину.' : `Найдена деталь пазла (${found}/${total}).`
+            : ''
+          this.returnWorld([this.victoryNotice(battle.enemy), reward].filter(Boolean).join('\n'))
         } else {
           const correct = attempt.skill === 'compare' ? `${attempt.a} ${answerFor(attempt)} ${attempt.b}. ` : ''
           this.prepareEnemyTurn(damage ? '' : `${correct}Заклинание рассеялось.`)
@@ -466,6 +528,16 @@ export class GameUI {
       this.startQuestion(selected, 'attack')
     }
     if (action.startsWith('travel:')) this.travelFromMap(action.slice(7))
+    if (action === 'puzzle' || (action === 'leave' && this.screen === 'puzzle')) {
+      if (this.screen === 'puzzle') this.closePuzzle()
+      else if (this.canTogglePuzzle) this.openPuzzle()
+      this.render(true)
+      return
+    }
+    if (this.screen === 'puzzle') {
+      if (action.startsWith('puzzle-select:')) this.selectPuzzlePiece(action.slice('puzzle-select:'.length))
+      if (action.startsWith('puzzle-slot:')) this.choosePuzzleSlot(action.slice('puzzle-slot:'.length))
+    }
     if (action === 'spellbook') {
       if (this.screen === 'tavern') {
         this.noticeRevision++
@@ -635,6 +707,11 @@ export class GameUI {
       this.run('close-inventory')
       return
     }
+    if (event.key === 'Escape' && this.screen === 'puzzle' && !event.defaultPrevented) {
+      event.preventDefault()
+      this.run('leave')
+      return
+    }
     let action: string | undefined
     if (this.screen === 'world') {
       const direction = keys[event.key.toLowerCase()] ?? keys[event.key]
@@ -659,7 +736,7 @@ export class GameUI {
   }
 
   private syncMusic(volume = this.save.musicVolume) {
-    const track = this.screen === 'battle' ? 'combat' : this.screen === 'tavern' ? 'guilds' : 'inside'
+    const track = this.screen === 'battle' ? 'combat' : this.inTavern ? 'guilds' : 'inside'
     this.music.update(track, volume)
   }
 
@@ -668,13 +745,22 @@ export class GameUI {
     const { hp, bag } = this.save
     const { defeated } = this.progress
     const { battle } = this
+    if (this.screen === 'puzzle') {
+      const puzzle = this.game.scene.getScene('Puzzle') as Puzzle
+      puzzle.updatePuzzle(this.progress.puzzle, this.selectedPuzzlePiece, this.notice, this.save.motion)
+    }
     const ordinary = this.config.enemies.filter(enemy => !enemy.boss)
     const defeatedOrdinary = ordinary.filter(enemy => defeated.includes(enemy.id)).length
     const known = this.knownSpells.map(skill => this.spellFor(skill))
     const hud = this.game.scene.getScene('Hud') as Hud
-    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, known, choosingSpell: this.choosingSpell })
+    const puzzle = {
+      found: this.puzzle ? this.progress.puzzle.found.length : 0,
+      total: this.puzzle?.pieces.length ?? 0,
+      canToggle: this.canTogglePuzzle,
+    }
+    hud.updateHud({ hp, coins: bag.coins, potions: bag.potions, known, choosingSpell: this.choosingSpell, puzzle })
     const enemySummary = battle ? ` Здоровье противника ${Math.max(0, battle.hp)} из ${battle.rules.hp}.` : ''
-    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${known.length}.` + enemySummary
+    const summary = `Здоровье ${hp} из ${maxHealth}. Монеты ${bag.coins}. Зелья ${bag.potions}. Страницы ${known.length}. Детали пазла ${puzzle.found} из ${puzzle.total}.` + enemySummary
     if (get('hud').textContent !== summary) get('hud').textContent = summary
     this.quiz.show(this.question, this.phase === 'guard', this.save.motion)
     const actions = this.canvasActions()
@@ -682,11 +768,11 @@ export class GameUI {
     const inventory = this.tavernInventory()
     actionScene.show({
       screen: this.screen, question: !!this.question,
-      notice: this.animating && !this.enemyPreparing ? '' : this.notice,
+      notice: this.screen === 'puzzle' || (this.animating && !this.enemyPreparing) ? '' : this.notice,
       motion: this.save.motion, actions, inventory, noticeRevision: this.noticeRevision,
     })
-    get('location').textContent = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : this.config.tavern.name) : battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.config.name
-    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spellName(this.spellFor(this.practiceSkill)) : (this.screen === 'spellbook' || this.screen === 'tavern' || this.screen === 'worldmap') ? '' : `Враги ${defeatedOrdinary} / ${ordinary.length}`
+    get('location').textContent = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : this.config.tavern.name) : battle ? 'Поляна поединков' : this.screen === 'practice' ? 'Учебная поляна' : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.screen === 'puzzle' ? this.puzzle?.title ?? 'Пазл' : this.config.name
+    get('map-status').textContent = battle ? battle.enemy.name : this.screen === 'practice' ? spellName(this.spellFor(this.practiceSkill)) : this.screen === 'world' ? `Враги ${defeatedOrdinary} / ${ordinary.length}` : ''
     get('storage').textContent = this.store.available ? 'Прогресс хранится в этом браузере.' : 'Браузер не смог сохранить прогресс. Он доступен до закрытия страницы.'
     const controls = get('controls')
     if (controls.dataset.screen !== this.screen) {
@@ -708,7 +794,7 @@ export class GameUI {
       const book = { id: 'spellbook', label: 'К заклинаниям' }
       return this.question ? [book] : [{ id: 'repeat-practice', label: 'Следующий пример' }, book]
     }
-    return this.screen === 'spellbook' || this.screen === 'worldmap' ? [{ id: 'leave', label: 'Вернуться в игру' }] : []
+    return this.screen === 'spellbook' || this.screen === 'worldmap' || this.screen === 'puzzle' ? [{ id: 'leave', label: 'Вернуться в игру' }] : []
   }
 
   private tavernInventory(): TavernInventory | undefined {
@@ -756,7 +842,7 @@ export class GameUI {
 
   private panelContent(actions: CanvasAction[], inventory?: TavernInventory) {
     const title = this.screen === 'tavern' ? (this.tavernArea === 'room' ? 'Комната в таверне' : this.config.tavern.name) : this.battle?.enemy.name ??
-      (this.screen === 'practice' ? spellName(this.spellFor(this.practiceSkill)) : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.config.name)
+      (this.screen === 'practice' ? spellName(this.spellFor(this.practiceSkill)) : this.screen === 'spellbook' ? 'Книга заклинаний' : this.screen === 'worldmap' ? 'Карта мира' : this.screen === 'puzzle' ? this.puzzle?.title ?? 'Пазл' : this.config.name)
     const note = this.notice ? `<p role="status">${this.notice}</p>` : ''
     return `<h2 tabindex="-1">${title}</h2>${note}
       ${this.screen === 'tavern' ? tavernObjects(this.tavernArea).map(object =>
@@ -771,9 +857,22 @@ export class GameUI {
       ${this.question ? this.questionContent() : ''}
       ${this.screen === 'spellbook' ? this.knownSpells.map(skill => this.spellButton('practice:' + skill, skill)).join('') : ''}
       ${this.screen === 'worldmap' ? biomes.map(biome => button('travel:' + biome.id, biome.name)).join('') : ''}
+      ${this.screen === 'puzzle' ? this.puzzleControls() : ''}
       ${this.screen === 'world' || this.screen === 'tavern' ? button('spellbook', 'Книга заклинаний') : ''}
+      ${this.canTogglePuzzle && this.screen !== 'puzzle' ? button('puzzle', 'Открыть пазл') : ''}
       ${actions.map(action => button(action.id, action.label, action.disabled)).join('')}
       ${this.canDrinkHere ? button('heal', 'Выпить зелье') : ''}`
+  }
+
+  private puzzleControls() {
+    if (!this.puzzle) return ''
+    const { found, placed } = this.progress.puzzle
+    if (placed.length === this.puzzle.pieces.length) return '<p>Картина собрана!</p>'
+    const remaining = this.puzzle.pieces.filter(piece => !placed.includes(piece.enemyId))
+    return `<p>Найдено ${found.length} из ${this.puzzle.pieces.length}.</p>
+      ${remaining.filter(piece => found.includes(piece.enemyId)).map(piece =>
+        button('puzzle-select:' + piece.enemyId, `Выбрать деталь · ${piece.slot}`, this.selectedPuzzlePiece === piece.enemyId)).join('')}
+      ${this.selectedPuzzlePiece ? remaining.map(piece => button('puzzle-slot:' + piece.enemyId, `Поставить · ${piece.slot}`)).join('') : ''}`
   }
 
   private spellButton(action: string, skill: Skill) {
@@ -817,7 +916,7 @@ export class GameUI {
         ${([['gentle', 'Спокойная'], ['adaptive', 'Адаптивная'], ['brave', 'Сложная']] as const).map(([id, name]) =>
           `<option value="${id}" ${id === this.save.difficulty ? 'selected' : ''}>${name}</option>`).join('')}
       </select></label><p>Новые настройки применятся к следующим заданиям и боям.</p>
-      <label class="check"><input id="motion" type="checkbox" ${this.save.motion ? 'checked' : ''}> Анимировать персонажей, заклинания и подсказки</label>
+      <label class="check"><input id="motion" type="checkbox" ${this.save.motion ? 'checked' : ''}> Анимировать персонажей, заклинания, подсказки и эффекты</label>
       <label>Громкость звуковых эффектов <input id="sound-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.soundVolume * 100)}"></label>
       <label>Громкость музыки <input id="music-volume" type="range" min="0" max="100" step="5" value="${Math.round(this.save.musicVolume * 100)}"></label>
       <div class="tavern-safe">${button('restart', 'Начать игру заново')}${button('reset-all', 'Сбросить всё')}</div>`}`
@@ -847,7 +946,7 @@ export class GameUI {
     if (input.id === 'sound-volume') playSound(this.game, 'compare', this.save.soundVolume)
     if (input.id === 'motion') {
       this.world.setMotion(this.save.motion)
-      if (this.screen === 'tavern') this.tavernScene.setMotion(this.save.motion)
+      if (this.inTavern) this.tavernScene.setMotion(this.save.motion)
       if (this.screen === 'battle') {
         const arena = this.game.scene.getScene('Arena') as Arena
         arena.setMotion(this.save.motion)

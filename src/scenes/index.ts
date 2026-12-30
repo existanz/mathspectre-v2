@@ -7,5 +7,6 @@ import Actions from './actions'
 import Spellbook from './spellbook'
 import Tavern from './tavern'
 import WorldMap from './world-map'
+import Puzzle from './puzzle'
 
-export const scenes = (initial: WorldStart) => [new World(initial), Arena, Lesson, Spellbook, Tavern, WorldMap, Hud, Quiz, Actions]
+export const scenes = (initial: WorldStart) => [new World(initial), Arena, Lesson, Spellbook, Tavern, WorldMap, Puzzle, Hud, Quiz, Actions]

@@ -11,6 +11,7 @@ interface HudState {
   potions: number
   known: Spell[]
   choosingSpell: boolean
+  puzzle: { found: number; total: number; canToggle: boolean }
 }
 
 interface SpellChoice {
@@ -23,7 +24,7 @@ interface SpellChoice {
 
 export const hudHeight = 52
 export const hudIconsKey = 'hud-icons'
-export const hudIconFrames = { coin: 0, potion: 1, page: 2, expand: 3, collapse: 4 }
+export const hudIconFrames = { coin: 0, potion: 1, page: 2, expand: 3, collapse: 4, puzzle: 5 }
 const healthWidth = 210
 const spellSize = 100
 const spellGap = 10
@@ -46,6 +47,8 @@ export default class Hud extends Phaser.Scene {
   private healthFill?: Phaser.GameObjects.Rectangle
   private bookButton?: Phaser.GameObjects.Rectangle
   private potionButton?: Phaser.GameObjects.Rectangle
+  private puzzleButton?: Phaser.GameObjects.Rectangle
+  private puzzleCount?: Phaser.GameObjects.Text
   private choices = new Map<Skill, SpellChoice>()
 
   constructor() { super('Hud') }
@@ -70,12 +73,13 @@ export default class Hud extends Phaser.Scene {
     this.bookButton.on('pointerover', () => this.bookButton?.setFillStyle(0x466763, .22))
     this.bookButton.on('pointerout', () => this.bookButton?.setFillStyle(0x263936, 0))
     this.bookButton.on('pointerdown', () => this.game.events.emit('canvas-action', 'spellbook'))
-    this.add.image(278, 27, hudIconsKey, hudIconFrames.coin)
+    this.add.image(256, 27, hudIconsKey, hudIconFrames.coin)
     this.add.image(434, 27, hudIconsKey, hudIconFrames.potion)
     this.add.image(590, 27, hudIconsKey, hudIconFrames.page)
     const value = (x: number) => this.text(x, 27, '', 22, '#fff3da')
       .setOrigin(0, .5).setStroke('#10191a', 5)
-    this.values = [value(20 + healthWidth / 2).setOrigin(.5), value(304), value(459), value(615)]
+    this.values = [value(20 + healthWidth / 2).setOrigin(.5), value(279), value(459), value(615)]
+    this.createPuzzleButton()
     this.createFullscreenButton()
     this.refresh()
   }
@@ -110,8 +114,23 @@ export default class Hud extends Phaser.Scene {
     if (!state) return
     const labels = [String(state.hp), String(state.coins), String(state.potions), String(state.known.length)]
     this.values.forEach((value, i) => value.setText(labels[i]))
+    const { found, total, canToggle } = state.puzzle
+    this.puzzleCount?.setText(`${found}/${total}`)
+    const puzzleButton = this.puzzleButton
+    if (puzzleButton && canToggle && !puzzleButton.input?.enabled) puzzleButton.setInteractive({ useHandCursor: true })
+    if (puzzleButton?.input?.enabled && !canToggle) puzzleButton.disableInteractive().setFillStyle(0x263936, 0)
     const ratio = Phaser.Math.Clamp(state.hp / maxHealth, 0, 1)
     this.healthFill.setDisplaySize(healthWidth * ratio, 32).setFillStyle(healthColor(ratio), .82)
+  }
+
+  private createPuzzleButton() {
+    const button = this.add.rectangle(373, 27, 84, 44, 0x263936, 0)
+    this.puzzleButton = button
+    this.add.image(349, 27, hudIconsKey, hudIconFrames.puzzle)
+    this.puzzleCount = this.text(367, 27, '', 17, '#fff3da').setOrigin(0, .5).setStroke('#10191a', 5)
+    button.on('pointerover', () => button.setFillStyle(0x466763, .22))
+    button.on('pointerout', () => button.setFillStyle(0x263936, 0))
+    button.on('pointerdown', () => this.game.events.emit('canvas-action', 'puzzle'))
   }
 
   private createFullscreenButton() {
