@@ -1,5 +1,5 @@
 import { GameMusic, playSound } from './scenes/audio'
-import type Phaser from 'phaser'
+import Phaser from 'phaser'
 import { battleRules } from './game/battle'
 import { answerFor, skillLabel, spells, spellDamage, spellName, taskFor } from './game/math'
 import type { Attempt, Difficulty, Skill, Spell } from './game/math'
@@ -11,7 +11,9 @@ import type { Enemy, Point, WorldConfig, WorldId } from './game/world'
 import type World from './scenes/world'
 import { inventoryFrame } from './scenes/actions'
 import type Actions from './scenes/actions'
-import { viewWidth, viewHeight } from './scenes/art'
+import { prepareWorldArt, viewWidth, viewHeight } from './scenes/art'
+import { biomeLoaderKey } from './scenes/biome-loader'
+import type BiomeLoader from './scenes/biome-loader'
 import type { CanvasAction, TavernInventory } from './scenes/actions'
 import { tavernObjects } from './scenes/tavern'
 import type Tavern from './scenes/tavern'
@@ -22,6 +24,7 @@ import type Puzzle from './scenes/puzzle'
 import type { Arena, Lesson } from './scenes/arena'
 import { projectileFor } from './scenes/sprites'
 import type { Projectile } from './scenes/sprites'
+import { TravelOverlay } from './travel-overlay'
 
 type Screen = 'world' | 'battle' | 'tavern' | 'practice' | 'spellbook' | 'worldmap' | 'puzzle'
 type Phase = 'choose' | 'attack' | 'guard'
@@ -29,6 +32,10 @@ interface Battle {
   enemy: Enemy
   hp: number
   rules: ReturnType<typeof battleRules>
+}
+type TravelDestination = ({ group: 'world'; position: Point } | { group: 'tavern'; area: TavernArea }) & { biome: WorldId }
+type TravelRequest = TravelDestination & {
+  phase: 'loading' | 'failed' | 'switching'
 }
 
 const get = (id: string) => document.getElementById(id)!
@@ -57,6 +64,9 @@ export class GameUI {
   private heldMovement = new Map<string, string>()
   private notice = ''
   private noticeRevision = 0
+  private travelOverlay = new TravelOverlay()
+  private travelRequest?: TravelRequest
+  private prefetching?: Promise<boolean>
   private modal = document.createElement('dialog')
   private page: 'settings' | 'stats' = 'settings'
 
@@ -75,7 +85,14 @@ export class GameUI {
     get('menu').innerHTML = button('stats', 'Статистика') + button('settings', 'Настройки')
     game.events.on('world-landmark', (action: string) => this.useLandmark(action))
     game.events.on('encounter', (enemy?: Enemy, ambush?: boolean) => this.encounter(enemy, ambush))
-    this.modal.addEventListener('close', () => this.world.lock(this.screen !== 'world'))
+    this.world.events.on(Phaser.Scenes.Events.CREATE, () => {
+      this.world.time.delayedCall(600, () => {
+        const biome = this.save.biome
+        void this.biomeLoader(biome, 'tavern').request()
+        void this.prefetchNeighbor(biome)
+      })
+    })
+    this.modal.addEventListener('close', () => this.world.lock(this.screen !== 'world' || !!this.travelRequest))
     this.modal.addEventListener('change', event => this.changeSetting(event))
     this.modal.addEventListener('input', event => {
       const input = event.target as HTMLInputElement
@@ -142,7 +159,7 @@ export class GameUI {
   private get bedside() { return { x: this.tavern.x, y: this.tavern.y + 1 } }
 
   private useLandmark(action: string) {
-    if (this.screen !== 'world' || this.modal.open || !this.world.ready) return
+    if (this.travelRequest || this.screen !== 'world' || this.modal.open || !this.world.ready) return
     this.clearMovement()
     if (action === 'worldmap') {
       this.world.lock(true)
@@ -163,7 +180,7 @@ export class GameUI {
       } else if (target === next?.id || target === neighborBiome(this.save.biome, -1)?.id) {
         const map = worlds[target].map
         const arrival = target === next?.id ? map.location('spawn') : map.location('exit-next')
-        this.travel(target, arrival)
+        this.travel({ group: 'world', biome: target, position: arrival })
       }
       this.noticeRevision++
     }
@@ -177,17 +194,89 @@ export class GameUI {
     else if (target === this.save.biome) this.returnWorld()
     else {
       const tavern = worlds[target].map.location('tavern')
-      this.travel(target, { x: tavern.x, y: tavern.y + 1 })
+      this.travel({ group: 'world', biome: target, position: { x: tavern.x, y: tavern.y + 1 } })
     }
     this.noticeRevision++
   }
 
-  private travel(target: WorldId, position: Point) {
-    this.store.update(save => enterBiome(save, target))
-    this.startWorld(position, `Ты прибыл в локацию «${worlds[target].name}».`)
+  private biomeLoader(biome: WorldId, group: TravelRequest['group'] = 'world') {
+    return this.game.scene.getScene(biomeLoaderKey(biome, group)) as BiomeLoader
   }
 
-  private startWorld(position: Point, notice: string) {
+  private async prefetchNeighbor(origin: WorldId) {
+    if (this.prefetching) await this.prefetching
+    if (this.prefetching || this.travelRequest || this.screen !== 'world' || this.save.biome !== origin) return
+
+    const neighbor = neighborBiome(origin, 1) ?? neighborBiome(origin, -1)
+    if (!neighbor || !isPlayable(neighbor.id)) return
+    const target = neighbor.id
+    this.prefetching = this.biomeLoader(target).request()
+    try {
+      const ready = await this.prefetching
+      if (ready && (this.save.biome === origin || this.save.biome === target)) {
+        void this.biomeLoader(target, 'tavern').request()
+      }
+    }
+    finally { this.prefetching = undefined }
+  }
+
+  private travel(destination: TravelDestination) {
+    if (this.travelRequest) return
+    this.clearMovement()
+    this.world.lock(true)
+    this.travelRequest = { ...destination, phase: 'loading' }
+    void this.loadTravel(this.travelRequest)
+  }
+
+  private async loadTravel(request: TravelRequest) {
+    const { biome, group } = request
+    const config = worlds[biome]
+    const name = group === 'tavern' ? config.tavern.name : config.name
+    request.phase = 'loading'
+    this.travelOverlay.show(name)
+    try {
+      const ready = await this.biomeLoader(biome, group).request(progress => {
+        if (this.travelRequest === request) this.travelOverlay.updateProgress(progress)
+      })
+      if (this.travelRequest !== request) return
+      if (!ready) throw new Error(`Incomplete ${group} assets for ${biome}`)
+      if (group === 'world') prepareWorldArt(this.world, biome)
+    } catch (error) {
+      if (this.travelRequest !== request) return
+      console.warn('Location loading failed', error)
+      request.phase = 'failed'
+      this.travelOverlay.showError(name)
+      return
+    }
+
+    request.phase = 'switching'
+    this.travelOverlay.holdFrame(this.game.canvas)
+    if (request.group === 'tavern') {
+      this.tavernScene.events.once(Phaser.Scenes.Events.CREATE, () => {
+        this.tavernScene.events.once(Phaser.Scenes.Events.RENDER, () => this.finishTravel())
+      })
+      this.openTavern(request.area)
+      return
+    }
+    const world = this.world
+    world.events.once(Phaser.Scenes.Events.CREATE, () => {
+      world.lock(true)
+      world.events.once(Phaser.Scenes.Events.RENDER, () => {
+        this.store.update(save => enterBiome(save, biome))
+        this.finishTravel()
+      })
+    })
+    this.startWorld(request.position, `Ты прибыл в локацию «${name}».`, biome)
+  }
+
+  private finishTravel() {
+    this.travelRequest = undefined
+    this.travelOverlay.hide()
+    this.world.lock(this.screen !== 'world')
+    this.render(true)
+  }
+
+  private startWorld(position: Point, notice: string, biome = this.save.biome) {
     const scene = this.overlayScene
     if (scene) this.game.scene.stop(scene)
     if (this.screen === 'puzzle' && this.puzzleReturnScreen === 'tavern') this.game.scene.stop('Tavern')
@@ -197,7 +286,8 @@ export class GameUI {
     this.battle = undefined
     this.notice = notice
     this.world.restart({
-      biome: this.save.biome, position, defeated: this.progress.defeated, motion: this.save.motion,
+      biome, position, defeated: levelProgress(this.save, biome).defeated, motion: this.save.motion,
+      assetsLoaded: this.travelRequest?.phase === 'switching',
     })
   }
 
@@ -206,7 +296,7 @@ export class GameUI {
   }
 
   private encounter(enemy?: Enemy, ambush = false) {
-    if (this.screen !== 'world' || this.modal.open) return
+    if (this.travelRequest || this.screen !== 'world' || this.modal.open) return
     this.clearMovement()
     this.notice = enemy && ambush ? `${enemy.name} заметил героя и напал.` : ''
     if (!enemy) {
@@ -224,6 +314,15 @@ export class GameUI {
   }
 
   private enterTavern(area: TavernArea) {
+    const biome = this.save.biome
+    if (!this.biomeLoader(biome, 'tavern').assetsReady()) {
+      this.travel({ group: 'tavern', biome, area })
+      return
+    }
+    this.openTavern(area)
+  }
+
+  private openTavern(area: TavernArea) {
     if (this.screen === 'tavern') this.game.scene.stop('Tavern')
     else {
       this.restedAtHearth = false
@@ -482,6 +581,12 @@ export class GameUI {
   }
 
   private run(action: string) {
+    const travel = this.travelRequest
+    if (travel) {
+      if (action === 'travel-retry' && travel.phase === 'failed') void this.loadTravel(travel)
+      if (action === 'travel-stay' && travel.phase !== 'switching') this.finishTravel()
+      return
+    }
     if (this.animating || (this.screen === 'world' && !this.world.ready)) return
     if (action === 'settings' || action === 'stats') {
       this.page = action
@@ -701,6 +806,13 @@ export class GameUI {
   }
 
   private keydown(event: KeyboardEvent) {
+    if (this.travelRequest) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        this.run('travel-stay')
+      }
+      return
+    }
     if (this.modal.open || event.altKey || event.ctrlKey || event.metaKey ||
         (event.target as Element | null)?.matches('input, select, textarea')) return
     if (event.key === 'Escape' && this.screen === 'tavern' && this.tavernMenu && !event.defaultPrevented) {
@@ -782,9 +894,10 @@ export class GameUI {
           `<button type="button" data-action="${key}" aria-label="${title}">${symbol}</button>`).join('')}</div>` : ''
     }
     get('panel').innerHTML = this.panelContent(actions, inventory)
-    get('panel').setAttribute('aria-busy', String(this.animating))
-    for (const control of get('menu').querySelectorAll('button')) control.disabled = this.animating
-    if (focus) get('panel').querySelector<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true })
+    const busy = this.animating || !!this.travelRequest
+    get('panel').setAttribute('aria-busy', String(busy))
+    for (const control of get('menu').querySelectorAll('button')) control.disabled = busy
+    if (focus && !this.travelRequest) get('panel').querySelector<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true })
   }
 
   private canvasActions(): CanvasAction[] {

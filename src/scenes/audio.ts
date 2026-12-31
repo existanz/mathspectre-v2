@@ -1,4 +1,4 @@
-import type Phaser from 'phaser'
+import Phaser from 'phaser'
 import addition from '../assets/common/audio/addition.wav'
 import battleStart from '../assets/common/audio/battle-start.wav'
 import compare from '../assets/common/audio/compare.wav'
@@ -17,15 +17,26 @@ const musicFiles = import.meta.glob<string>('../assets/common/audio/music/{insid
   eager: true, import: 'default', query: '?url',
 })
 
-export function preloadSounds(scene: Phaser.Scene) {
+export function preloadSoundEffects(scene: Phaser.Scene) {
   for (const [sound, url] of Object.entries(effects)) {
     const audioKey = effectKey(sound as Sound)
     if (!scene.cache.audio.exists(audioKey)) scene.load.audio(audioKey, url)
   }
-  for (const track of musicTracks) {
-    const urls = Object.entries(musicFiles).flatMap(([file, url]) => file.includes(`/${track}.`) ? [url] : [])
-    const audioKey = musicKey(track)
-    if (urls.length && !scene.cache.audio.exists(audioKey)) scene.load.audio(audioKey, urls)
+}
+
+export class MusicLoader extends Phaser.Scene {
+  constructor() { super('MusicLoader') }
+
+  preload() {
+    for (const track of musicTracks) {
+      const urls = Object.entries(musicFiles).flatMap(([file, url]) => file.includes(`/${track}.`) ? [url] : [])
+      const audioKey = musicKey(track)
+      if (urls.length && !this.cache.audio.exists(audioKey)) this.load.audio(audioKey, urls)
+    }
+  }
+
+  create() {
+    this.scene.stop()
   }
 }
 

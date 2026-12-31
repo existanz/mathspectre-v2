@@ -3,9 +3,10 @@ import { showHealthChange } from './floating-number'
 import { neighborBiome, worlds } from '../game/world'
 import type { Enemy, Point, WorldConfig, WorldId } from '../game/world'
 import { hudHeight } from './hud'
-import { preloadSounds } from './audio'
-import { paintWorld, preloadArt, tileSize } from './art'
-import { prepareSprites, preloadSprites, setIdle, enemy, hero } from './sprites'
+import { preloadSoundEffects } from './audio'
+import { paintWorld, tileSize } from './art'
+import { preloadBiomeAssets } from './biome-loader'
+import { prepareSprites, setIdle, enemy, hero } from './sprites'
 
 const cameraFollowLerp = .12
 const cameraUpwardLookAhead = tileSize * 2
@@ -36,6 +37,7 @@ export interface WorldStart {
   position: Point
   defeated: string[]
   motion: boolean
+  assetsLoaded?: boolean
 }
 
 interface Landmark {
@@ -73,6 +75,7 @@ export default class World extends Phaser.Scene {
   private tavernLabel!: Phaser.GameObjects.Text
   private blocked = false
   private motion = true
+  private assetsLoaded = false
   private direction = { x: 0, y: 0 }
   private queued?: Point
   private stepping?: { target: Point; elapsed: number; duration: number }
@@ -84,11 +87,12 @@ export default class World extends Phaser.Scene {
   }
 
   init(data?: WorldStart) {
-    const { biome, position, defeated, motion } = data?.biome ? data : this.initial
+    const { biome, position, defeated, motion, assetsLoaded = false } = data?.biome ? data : this.initial
     this.biome = biome
     this.position = { ...position }
     this.defeated = [...defeated]
     this.motion = motion
+    this.assetsLoaded = assetsLoaded
     this.ready = false
     this.blocked = false
     this.stepping = undefined
@@ -101,11 +105,9 @@ export default class World extends Phaser.Scene {
   }
 
   preload() {
-    preloadArt(this, this.biome)
-    const exterior = `${this.biome}-tavern-exterior`
-    if (!this.textures.exists(exterior)) this.load.image(exterior, this.config.tavern.exterior)
-    preloadSprites(this, this.enemySheet)
-    preloadSounds(this)
+    if (this.assetsLoaded) return
+    preloadBiomeAssets(this, this.biome)
+    preloadSoundEffects(this)
   }
 
   create() {

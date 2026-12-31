@@ -8,6 +8,27 @@ import { hero, setIdle } from './sprites'
 
 export type TavernArea = 'bar' | 'room'
 
+const tavernTextures = (biome: WorldId) => {
+  const { bartender, bar, room } = worlds[biome].tavern
+  return {
+    [`${biome}-bartender`]: bartender,
+    [`${biome}-tavern-bar`]: bar,
+    [`${biome}-tavern-room`]: room,
+    'tavern-shelf': shelfUrl,
+    'tavern-potions': potionsUrl,
+  }
+}
+
+export function preloadTavernAssets(scene: Phaser.Scene, biome: WorldId) {
+  for (const [key, url] of Object.entries(tavernTextures(biome))) {
+    if (!scene.textures.exists(key)) scene.load.image(key, url)
+  }
+}
+
+export function tavernAssetsReady(scene: Phaser.Scene, biome: WorldId) {
+  return Object.keys(tavernTextures(biome)).every(key => scene.textures.exists(key))
+}
+
 const objects = {
   bar: [
     { id: 'bartender', label: 'Бармен', x: 382, y: 175, width: 290, height: 128, foot: 256 },
@@ -55,15 +76,6 @@ export default class Tavern extends Phaser.Scene {
   init({ biome }: { biome: WorldId }) { this.biome = biome }
 
   constructor() { super('Tavern') }
-
-  preload() {
-    const { bartender, bar, room } = worlds[this.biome].tavern
-    if (!this.textures.exists(`${this.biome}-bartender`)) this.load.image(`${this.biome}-bartender`, bartender)
-    if (!this.textures.exists(`${this.biome}-tavern-bar`)) this.load.image(`${this.biome}-tavern-bar`, bar)
-    if (!this.textures.exists(`${this.biome}-tavern-room`)) this.load.image(`${this.biome}-tavern-room`, room)
-    if (!this.textures.exists('tavern-shelf')) this.load.image('tavern-shelf', shelfUrl)
-    if (!this.textures.exists('tavern-potions')) this.load.image('tavern-potions', potionsUrl)
-  }
 
   create({ area, motion }: { area: TavernArea; motion: boolean }) {
     this.walk = undefined

@@ -66,6 +66,36 @@ body:has(#stage.expanded) { overflow: hidden; }
 #stage:is(:fullscreen, .expanded) #canvas { height: 100%; aspect-ratio: auto; background: transparent; }
 #canvas { width: 100%; aspect-ratio: 24 / 13; position: relative; background: #243834; overflow: hidden; }
 #canvas canvas { display: block; image-rendering: pixelated; touch-action: none; }
+#travel-overlay:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #10191a66;
+}
+#travel-overlay canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.travel-card {
+  position: relative;
+  width: min(390px, calc(100% - 24px));
+  padding: clamp(12px, 3vw, 22px);
+  text-align: center;
+  background: #192526ee;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.travel-card progress { width: 100%; margin-top: 10px; accent-color: var(--gold); }
+.travel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.travel-actions:not(:has(button:not([hidden]))) { display: none; }
+.travel-actions button { margin-top: 12px; }
 #controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: .85rem; padding: 10px 14px; }
 #controls:empty { display: none; }
 .directions { display: flex; gap: 6px; }

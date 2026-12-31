@@ -13,13 +13,17 @@ export function preloadArt(scene: Phaser.Scene, id: WorldId) {
   if (!scene.textures.exists(key)) scene.load.spritesheet(key, tiles, { frameWidth: tileSize, frameHeight: tileSize })
 }
 
-export function paintWorld(scene: Phaser.Scene, id: WorldId) {
+export function prepareWorldArt(scene: Phaser.Scene, id: WorldId) {
   const key = `${id}-world-art`
   const terrain = `${id}-terrain`
-  if (!scene.textures.exists(key)) {
-    const tilemap = scene.make.tilemap({ key: `${id}-map` })
-    const tileset = tilemap.addTilesetImage(worlds[id].map.data.tilesets[0].name, terrain)!
-    const texture = scene.textures.createCanvas(key, tilemap.widthInPixels, tilemap.heightInPixels)!
+  if (scene.textures.exists(key)) return
+
+  const tilemap = scene.make.tilemap({ key: `${id}-map` })
+  try {
+    const tileset = tilemap.addTilesetImage(worlds[id].map.data.tilesets[0].name, terrain)
+    if (!tileset) throw new Error(`Missing tileset for ${id}`)
+    const texture = scene.textures.createCanvas(key, tilemap.widthInPixels, tilemap.heightInPixels)
+    if (!texture) throw new Error(`Could not create map texture for ${id}`)
     const context = texture.getContext()
     const source = scene.textures.get(terrain).getSourceImage() as HTMLImageElement | HTMLCanvasElement
     context.imageSmoothingEnabled = false
@@ -56,10 +60,17 @@ export function paintWorld(scene: Phaser.Scene, id: WorldId) {
     }
 
     texture.refresh()
+  } catch (error) {
+    if (scene.textures.exists(key)) scene.textures.remove(key)
+    throw error
+  } finally {
     tilemap.destroy()
   }
+}
 
-  scene.add.image(0, 0, key).setOrigin(0)
+export function paintWorld(scene: Phaser.Scene, id: WorldId) {
+  prepareWorldArt(scene, id)
+  scene.add.image(0, 0, `${id}-world-art`).setOrigin(0)
 }
 
 export function paintGround(scene: Phaser.Scene, id: WorldId) {

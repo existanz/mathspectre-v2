@@ -25,5 +25,6 @@ new Phaser.Game({
   callbacks: { postBoot: game => {
     new GameUI(game, store)
     bindFullscreen(game)
+    game.scene.getScene('World').events.once(Phaser.Scenes.Events.CREATE, () => game.scene.start('MusicLoader'))
   } },
 })

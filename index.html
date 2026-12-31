@@ -21,6 +21,17 @@
           <div id="stage">
             <div id="canvas" aria-hidden="true"></div>
             <button type="button" id="fullscreen-toggle" aria-label="На весь экран" aria-pressed="false"></button>
+            <div id="travel-overlay" hidden>
+              <canvas aria-hidden="true" hidden></canvas>
+              <div class="travel-card" role="dialog" aria-labelledby="travel-status">
+                <p id="travel-status" tabindex="-1" aria-live="polite"></p>
+                <progress aria-label="Загрузка локации" value="0" max="1"></progress>
+                <div class="travel-actions">
+                  <button type="button" class="primary" data-action="travel-retry" hidden>Повторить</button>
+                  <button type="button" data-action="travel-stay">Остаться здесь</button>
+                </div>
+              </div>
+            </div>
           </div>
           <div id="controls"></div>
         </section>
