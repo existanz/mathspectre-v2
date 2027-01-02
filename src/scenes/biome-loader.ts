@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { worlds } from '../game/world'
 import type { WorldId } from '../game/world'
 import { preloadArt } from './art'
+import { hudIconsKey, preloadHudIcons } from './hud'
 import { preloadSprites, trainingDummyKey } from './sprites'
 import { preloadTavernAssets, tavernAssetsReady } from './tavern'
 
@@ -15,6 +16,7 @@ export function preloadBiomeAssets(scene: Phaser.Scene, biome: WorldId) {
   const exterior = `${biome}-tavern-exterior`
   if (!scene.textures.exists(exterior)) scene.load.image(exterior, tavern.exterior)
   preloadSprites(scene, enemySheet)
+  preloadHudIcons(scene)
 }
 
 interface LoadJob {
@@ -81,7 +83,7 @@ export default class BiomeLoader extends Phaser.Scene {
     if (this.group === 'tavern') return tavernAssetsReady(this, biome)
     const textures = [
       `${biome}-terrain`, `${biome}-tavern-exterior`, worlds[biome].enemySheet.key,
-      'hero', 'spells', trainingDummyKey,
+      'hero', 'spells', trainingDummyKey, hudIconsKey,
     ]
     return this.cache.tilemap.exists(`${biome}-map`) && textures.every(key => this.textures.exists(key))
   }

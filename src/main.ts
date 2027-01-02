@@ -21,7 +21,7 @@ new Phaser.Game({
   parent: 'canvas',
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: scenes({ biome, position, defeated: progress.defeated, motion }),
+  scene: scenes({ biome, position, progress, motion }),
   callbacks: { postBoot: game => {
     new GameUI(game, store)
     bindFullscreen(game)

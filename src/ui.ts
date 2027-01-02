@@ -4,7 +4,7 @@ import { battleRules } from './game/battle'
 import { answerFor, skillLabel, spells, spellDamage, spellName, taskFor } from './game/math'
 import type { Attempt, Difficulty, Skill, Spell } from './game/math'
 import { arithmeticSigns, compareKeys, comparisonHint, helpControl, multiplicationHint, numberKeys, numberLine, Question } from './game/question'
-import { completed, enterBiome, levelProgress, lose, maxHealth, placePuzzlePiece, potionCost, roomCost, SaveStore, win } from './game/save'
+import { collectLoot, completed, enterBiome, hasPendingSpellPage, levelProgress, lootAt, lose, maxHealth, placePuzzlePiece, potionCost, roomCost, SaveStore, win } from './game/save'
 import { puzzles } from './game/puzzle'
 import { biomes, firstBiome, isPlayable, neighborBiome, worlds } from './game/world'
 import type { Enemy, Point, WorldConfig, WorldId } from './game/world'
@@ -74,7 +74,6 @@ export class GameUI {
     this.game = game
     this.store = store
     this.music = new GameMusic(game)
-    game.scene.start('Hud')
     game.scene.start('Quiz')
     game.scene.start('Actions')
     game.events.on('canvas-action', (action: string) => this.run(action))
@@ -85,6 +84,8 @@ export class GameUI {
     get('menu').innerHTML = button('stats', 'Статистика') + button('settings', 'Настройки')
     game.events.on('world-landmark', (action: string) => this.useLandmark(action))
     game.events.on('encounter', (enemy?: Enemy, ambush?: boolean) => this.encounter(enemy, ambush))
+    game.events.on('loot-pickup', (point: Point) => this.pickUpLoot(point))
+    this.world.events.once(Phaser.Scenes.Events.CREATE, () => game.scene.start('Hud'))
     this.world.events.on(Phaser.Scenes.Events.CREATE, () => {
       this.world.time.delayedCall(600, () => {
         const biome = this.save.biome
@@ -168,13 +169,17 @@ export class GameUI {
       this.notice = ''
       this.game.scene.start('WorldMap', { current: this.save.biome, visited: this.save.visited })
     } else if (action === 'locked-gate') {
-      this.notice = this.config.gate?.message ?? ''
+      const gate = this.config.gate
+      this.notice = gate && hasPendingSpellPage(this.progress.drops, gate.opensAfter)
+        ? 'Подбери страницу с заклинанием, чтобы открыть ворота.' : gate?.message ?? ''
       this.noticeRevision++
     } else if (action.startsWith('passage:')) {
       const target = action.slice(8)
       const next = neighborBiome(this.save.biome, 1)
       if (target === next?.id && !completed(this.save)) {
-        this.notice = 'Сначала победи хранителя этого биома.'
+        const guardian = this.config.enemies.find(enemy => enemy.boss === 'final')
+        this.notice = guardian && hasPendingSpellPage(this.progress.drops, guardian.id)
+          ? 'Подбери страницу, которую уронил хранитель, чтобы открыть проход.' : 'Сначала победи хранителя этого биома.'
       } else if (!isPlayable(target)) {
         this.notice = 'Путь в этот биом пока закрыт. Локация ещё готовится.'
       } else if (target === next?.id || target === neighborBiome(this.save.biome, -1)?.id) {
@@ -286,7 +291,7 @@ export class GameUI {
     this.battle = undefined
     this.notice = notice
     this.world.restart({
-      biome, position, defeated: levelProgress(this.save, biome).defeated, motion: this.save.motion,
+      biome, position, progress: levelProgress(this.save, biome), motion: this.save.motion,
       assetsLoaded: this.travelRequest?.phase === 'switching',
     })
   }
@@ -356,7 +361,7 @@ export class GameUI {
     this.question = undefined
     this.battle = undefined
     if (respawn) this.world.relocate(this.progress.checkpoint ? this.bedside : this.config.map.location('spawn'))
-    this.world.sync(this.progress.defeated)
+    this.world.sync(this.progress)
     this.world.lock(this.modal.open)
     this.notice = notice
   }
@@ -545,20 +550,15 @@ export class GameUI {
       } else this.animateCast('enemy', 'hit', () => this.takeHit(attempt), this.battle!.rules.damage)
     } else {
       const battle = this.battle!
-      const foundBefore = this.progress.puzzle.found.length
       battle.hp -= damage
+      const dropPoint = battle.hp <= 0 ? this.world.lootPosition(battle.enemy) : undefined
       this.store.update(save => {
         save.attempts.push(attempt)
-        if (battle.hp <= 0) win(save, battle.enemy, save.hp)
+        if (dropPoint) win(save, battle.enemy, dropPoint)
       })
       this.animateCast(projectileFor(attempt), attempt.solved ? 'hit' : 'miss', () => {
         if (battle.hp <= 0) {
-          const found = this.progress.puzzle.found.length
-          const total = this.puzzle?.pieces.length
-          const reward = total && found > foundBefore
-            ? found === total ? 'Все детали найдены! Открой пазл, чтобы собрать картину.' : `Найдена деталь пазла (${found}/${total}).`
-            : ''
-          this.returnWorld([this.victoryNotice(battle.enemy), reward].filter(Boolean).join('\n'))
+          this.returnWorld(this.victoryNotice(battle.enemy))
         } else {
           const correct = attempt.skill === 'compare' ? `${attempt.a} ${answerFor(attempt)} ${attempt.b}. ` : ''
           this.prepareEnemyTurn(damage ? '' : `${correct}Заклинание рассеялось.`)
@@ -569,15 +569,44 @@ export class GameUI {
   }
 
   private victoryNotice(enemy: Enemy) {
-    if (enemy.spellReward) {
-      const spell = enemy.spellReward
+    const messages = [`${enemy.name} побеждён.`]
+    if (enemy.boss === 'final' && !neighborBiome(this.save.biome, 1)) messages.push('Все семь биомов пройдены!')
+    if (enemy.boss) messages.push('Здоровье восстановилось.')
+    if (this.progress.drops.some(drop => drop.enemyId === enemy.id)) messages.push('Подойди к добыче, чтобы подобрать её.')
+    this.noticeRevision++
+    return messages.join(' ')
+  }
+
+  private pickUpLoot(point: Point) {
+    if (this.screen !== 'world' || this.modal.open || this.travelRequest) return
+    const drops = lootAt(this.progress.drops, point)
+    if (!drops.length) return
+
+    const foundBefore = this.progress.puzzle.found.length
+    this.store.update(save => collectLoot(save, point))
+    this.world.sync(this.progress)
+    this.world.showPickup(drops)
+
+    const messages: string[] = []
+    for (const drop of drops) {
+      if (!drop.spellPage) continue
+      const enemy = this.config.enemies.find(enemy => enemy.id === drop.enemyId)
+      const spell = enemy?.spellReward
+      if (!spell) continue
       const change = spell.rank === 2 ? 'Улучшено' : 'Открыто'
-      const next = enemy.id === this.config.gate?.opensAfter ? 'Ворота кальдеры открылись.'
-        : isPlayable(neighborBiome(this.save.biome, 1)?.id ?? '') ? 'Проход в следующий биом открыт.' : 'Заклинание доступно в книге.'
-      return `${change} заклинание «${spellName(spell)}». ${skillLabel(spell)}. Здоровье восстановилось. ${next}`
+      messages.push(`${change} заклинание «${spellName(spell)}». ${skillLabel(spell)}.`)
+      if (enemy.id === this.config.gate?.opensAfter) messages.push('Ворота кальдеры открылись.')
+      else if (enemy.boss === 'final' && neighborBiome(this.save.biome, 1)) messages.push('Проход в следующий биом открыт.')
     }
-    if (enemy.boss === 'final') return `${enemy.name} побеждён. Все семь биомов пройдены! Здоровье восстановилось.`
-    return `${enemy.name} побеждён. Получено монет: ${enemy.reward}.`
+    const found = this.progress.puzzle.found.length
+    const total = this.puzzle?.pieces.length
+    if (total && found > foundBefore) {
+      messages.push(found === total ? 'Все детали найдены! Открой пазл, чтобы собрать картину.' :
+        found - foundBefore === 1 ? `Найдена деталь пазла (${found}/${total}).` : `Найдены детали пазла (${found}/${total}).`)
+    }
+    this.notice = messages.join('\n')
+    this.noticeRevision++
+    this.render()
   }
 
   private run(action: string) {

@@ -25,6 +25,13 @@ interface SpellChoice {
 export const hudHeight = 52
 export const hudIconsKey = 'hud-icons'
 export const hudIconFrames = { coin: 0, potion: 1, page: 2, expand: 3, collapse: 4, puzzle: 5 }
+
+export function preloadHudIcons(scene: Phaser.Scene) {
+  if (!scene.textures.exists(hudIconsKey)) {
+    scene.load.spritesheet(hudIconsKey, iconsUrl, { frameWidth: 32, frameHeight: 32 })
+  }
+}
+
 const healthWidth = 210
 const spellSize = 100
 const spellGap = 10
@@ -62,9 +69,7 @@ export default class Hud extends Phaser.Scene {
   constructor() { super('Hud') }
 
   preload() {
-    if (!this.textures.exists(hudIconsKey)) {
-      this.load.spritesheet(hudIconsKey, iconsUrl, { frameWidth: 32, frameHeight: 32 })
-    }
+    preloadHudIcons(this)
   }
 
   create() {

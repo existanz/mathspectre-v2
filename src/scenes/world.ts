@@ -1,11 +1,14 @@
 import Phaser from 'phaser'
 import { showHealthChange } from './floating-number'
+import { hasPendingSpellPage } from '../game/save'
+import type { LevelProgress, LootDrop } from '../game/save'
 import { neighborBiome, worlds } from '../game/world'
 import type { Enemy, Point, WorldConfig, WorldId } from '../game/world'
 import { hudHeight } from './hud'
 import { preloadSoundEffects } from './audio'
 import { paintWorld, tileSize } from './art'
 import { preloadBiomeAssets } from './biome-loader'
+import { drawLootPile, showLootPickup } from './loot'
 import { prepareSprites, setIdle, enemy, hero } from './sprites'
 
 const cameraFollowLerp = .12
@@ -19,6 +22,11 @@ const retreatGrace = 3000
 const center = (coordinate: number) => coordinate * tileSize + tileSize / 2
 
 const cellAt = (x: number, y: number): Point => ({ x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) })
+const tileKey = ({ x, y }: Point) => `${x},${y}`
+const nearbyTiles = ({ x, y }: Point): Point[] => [
+  { x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 },
+  { x: x + 1, y: y + 1 }, { x: x - 1, y: y + 1 }, { x: x + 1, y: y - 1 }, { x: x - 1, y: y - 1 },
+]
 
 interface Patrol {
   enemy: Enemy
@@ -32,10 +40,12 @@ interface Patrol {
   wait: number
 }
 
+type WorldProgress = Pick<LevelProgress, 'defeated' | 'drops'>
+
 export interface WorldStart {
   biome: WorldId
   position: Point
-  defeated: string[]
+  progress: WorldProgress
   motion: boolean
   assetsLoaded?: boolean
 }
@@ -55,7 +65,8 @@ export default class World extends Phaser.Scene {
   private get tavern() { return this.map.location('tavern') }
   private get closedGate() {
     const gate = this.config.gate
-    return gate && !this.defeated.includes(gate.opensAfter) ? gate : undefined
+    return gate && (!this.progress.defeated.includes(gate.opensAfter) ||
+      hasPendingSpellPage(this.progress.drops, gate.opensAfter)) ? gate : undefined
   }
   private get blockedLandmarks() {
     const blocked = [this.tavern, ...this.landmarks.map(landmark => landmark.point)]
@@ -71,7 +82,8 @@ export default class World extends Phaser.Scene {
   private path: Point[] = []
   private patrols: Patrol[] = []
   private graceRemaining = 0
-  private defeated: string[] = []
+  private progress: WorldProgress
+  private lootPiles = new Map<string, { point: Point; count: number; view: Phaser.GameObjects.Container }>()
   private tavernLabel!: Phaser.GameObjects.Text
   private blocked = false
   private motion = true
@@ -84,13 +96,15 @@ export default class World extends Phaser.Scene {
     super('World')
     this.initial = initial
     this.biome = initial.biome
+    this.progress = initial.progress
   }
 
   init(data?: WorldStart) {
-    const { biome, position, defeated, motion, assetsLoaded = false } = data?.biome ? data : this.initial
+    const { biome, position, progress, motion, assetsLoaded = false } = data?.biome ? data : this.initial
     this.biome = biome
     this.position = { ...position }
-    this.defeated = [...defeated]
+    this.progress = progress
+    this.lootPiles.clear()
     this.motion = motion
     this.assetsLoaded = assetsLoaded
     this.ready = false
@@ -162,10 +176,13 @@ export default class World extends Phaser.Scene {
     camera.setBounds(0, -hudHeight, width, height + hudHeight)
     camera.startFollow(this.hero, true, lerp, lerp)
     camera.setDeadzone(tileSize * 8, tileSize * 4)
-    this.sync(this.defeated)
+    this.sync(this.progress, false)
     const onPointer = (pointer: Phaser.Input.Pointer) => {
       if (this.blocked) return
       const { x, y } = camera.getWorldPoint(pointer.x, pointer.y)
+      const pointedTile = cellAt(x, y)
+      const loot = this.lootPiles.get(tileKey(pointedTile)) ??
+        [...this.lootPiles.values()].find(({ view }) => view.getBounds().contains(x, y))
       const active = this.patrols.filter(({ sprite }) => sprite.visible)
       const patrol = active.find(({ label }) => label.getBounds().contains(x, y))
       const enemy = patrol && cellAt(patrol.sprite.x, patrol.sprite.y)
@@ -173,10 +190,11 @@ export default class World extends Phaser.Scene {
       const landmark = this.landmarks.find(({ label }) => label.getBounds().contains(x, y))
       const gate = this.closedGate
       const clickedGate = gate && (this.gateLabel?.getBounds().contains(x, y) || this.gateView?.getBounds().contains(x, y))
-      const destination = enemy ?? landmark?.point ?? (clickedGate ? gate.point : undefined) ?? (clickedTavern ? tavern :
-        { x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) })
+      const destination = loot?.point ?? enemy ?? landmark?.point ?? (clickedGate ? gate.point : undefined) ??
+        (clickedTavern ? tavern : pointedTile)
       this.queued = undefined
       this.path = this.map.routeTo(this.stepping?.target ?? this.position, destination, [...this.blockedLandmarks, ...active.map(({ sprite }) => cellAt(sprite.x, sprite.y))])
+      if (loot && !this.stepping && tileKey(this.position) === tileKey(loot.point)) this.pickUpLoot()
     }
     this.input.on('pointerdown', onPointer)
     this.events.once('shutdown', () => {
@@ -211,12 +229,12 @@ export default class World extends Phaser.Scene {
     }).setOrigin(.5).setDepth(1)
   }
 
-  sync(defeated: string[]) {
-    this.defeated = defeated
+  sync(progress: WorldProgress, animateLoot = this.motion) {
+    this.progress = progress
     this.gateView?.setVisible(!!this.closedGate)
     this.gateLabel?.setVisible(!!this.closedGate)
     for (const patrol of this.patrols) {
-      const visible = !defeated.includes(patrol.enemy.id)
+      const visible = !progress.defeated.includes(patrol.enemy.id)
       if (visible && !patrol.sprite.visible) {
         patrol.leg = 0
         patrol.pursuing = false
@@ -227,6 +245,46 @@ export default class World extends Phaser.Scene {
       patrol.sprite.setVisible(visible)
       patrol.label.setVisible(visible)
     }
+    this.syncLootPiles(animateLoot)
+  }
+
+  private syncLootPiles(animate: boolean) {
+    const groups = new Map<string, LootDrop[]>()
+    for (const drop of this.progress.drops) {
+      const key = tileKey(drop.point)
+      const group = groups.get(key)
+      if (group) group.push(drop)
+      else groups.set(key, [drop])
+    }
+    for (const [key, { view, count }] of this.lootPiles) {
+      if (groups.get(key)?.length === count) continue
+      this.tweens.killTweensOf(view.list)
+      view.destroy()
+      this.lootPiles.delete(key)
+    }
+    for (const [key, drops] of groups) {
+      if (this.lootPiles.has(key)) continue
+      const { point } = drops[0]
+      const view = drawLootPile(this, center(point.x), center(point.y), drops, animate)
+      this.lootPiles.set(key, { point, view, count: drops.length })
+    }
+  }
+
+  lootPosition(enemy: Enemy): Point {
+    const sprite = this.patrols.find(patrol => patrol.enemy.id === enemy.id)?.sprite
+    const fallenAt = sprite ? cellAt(sprite.x, sprite.y) : { x: enemy.x, y: enemy.y }
+    const blocked = this.blockedLandmarks
+    const unavailable = new Set([...blocked, this.position, this.stepping?.target ?? this.position].map(tileKey))
+    const candidates = [fallenAt, ...nearbyTiles(fallenAt), ...nearbyTiles(this.position)]
+    return candidates.find(point => !unavailable.has(tileKey(point)) && this.map.routeTo(this.position, point, blocked).length > 0) ?? this.position
+  }
+
+  private pickUpLoot() {
+    if (this.lootPiles.has(tileKey(this.position))) this.game.events.emit('loot-pickup', { ...this.position })
+  }
+
+  showPickup(drops: readonly LootDrop[]) {
+    showLootPickup(this, this.hero, drops, this.motion)
   }
 
   allowRetreat() {
@@ -387,6 +445,7 @@ export default class World extends Phaser.Scene {
       if (step.elapsed < step.duration) return
       this.position = step.target
       this.stepping = undefined
+      this.pickUpLoot()
     }
   }
 
