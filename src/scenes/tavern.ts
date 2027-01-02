@@ -58,20 +58,35 @@ const volcanoObjects = {
 } as const
 
 export const tavernObjects = (area: TavernArea) => objects[area]
+type TavernObject = (typeof objects | typeof volcanoObjects)[TavernArea][number]
 
 const furnitureBounds = (room: typeof objects.room | typeof volcanoObjects.room) =>
   room.map(({ x, y, width, height }) => new Phaser.Geom.Rectangle(x - width / 2, y - height / 2, width, height))
 const roomFurniture = furnitureBounds(objects.room)
 const volcanoFurniture = furnitureBounds(volcanoObjects.room)
+const keyboardSpeed = 220
+const floorLeft = 40
+const floorRight = 728
+const floorBottom = 388
+const approachDepth = 16
+const furnitureReach = 12
+const approachResetMargin = 8
 
 export default class Tavern extends Phaser.Scene {
   private walk?: Phaser.Tweens.TweenChain
   private walker!: Phaser.GameObjects.Sprite
+  private direction = { x: 0, y: 0 }
+  private approached = new Set<TavernObject['id']>()
+  private pendingInteraction?: TavernObject['id']
   private motion = true
   private area: TavernArea = 'bar'
   private biome: WorldId = 'winter'
   private get areaObjects() { return (this.biome === 'volcano' ? volcanoObjects : objects)[this.area] }
   private get furniture() { return this.biome === 'volcano' ? volcanoFurniture : roomFurniture }
+  private get floorTop() {
+    if (this.biome === 'volcano') return this.area === 'room' ? 197 : 226
+    return this.area === 'room' ? 218 : 246
+  }
 
   init({ biome }: { biome: WorldId }) { this.biome = biome }
 
@@ -79,6 +94,9 @@ export default class Tavern extends Phaser.Scene {
 
   create({ area, motion }: { area: TavernArea; motion: boolean }) {
     this.walk = undefined
+    this.direction = { x: 0, y: 0 }
+    this.approached.clear()
+    this.pendingInteraction = undefined
     this.motion = motion
     this.area = area
     this.add.image(0, 0, `${this.biome}-tavern-${area}`).setOrigin(0)
@@ -108,28 +126,94 @@ export default class Tavern extends Phaser.Scene {
       hit.on('pointerdown', () => this.visit(id))
     }
     this.input.on('pointerdown', this.walkOnFloor, this)
-    this.events.once('shutdown', () => this.input.off('pointerdown', this.walkOnFloor, this))
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off('pointerdown', this.walkOnFloor, this)
+      this.game.events.off(Phaser.Core.Events.POST_STEP, this.finishInteraction, this)
+    })
   }
 
   visit(id: string) {
     const object = this.areaObjects.find(entry => entry.id === id)
     if (object) {
-      this.walkTo(object.x, object.foot, () => this.game.events.emit('canvas-action', 'tavern:' + id))
+      this.walkTo(object.x, object.foot, () => this.interact(object))
     }
   }
 
+  setDirection(x: number, y: number) {
+    this.direction = { x, y }
+    if (x || y) this.stopWalk()
+  }
+
+  update(_time: number, delta: number) {
+    if (this.walk) return
+    const walker = this.walker
+    const { x, y } = this.direction
+    if (x || y) {
+      const step = keyboardSpeed * Math.min(delta, 50) / (1000 * Math.hypot(x, y))
+      const targetX = Phaser.Math.Clamp(walker.x + x * step, floorLeft, floorRight)
+      const targetY = Phaser.Math.Clamp(walker.y + y * step, this.floorTop, floorBottom)
+      const nextX = this.canStandAt(targetX, walker.y) ? targetX : walker.x
+      const nextY = this.canStandAt(nextX, targetY) ? targetY : walker.y
+      if (nextX !== walker.x || nextY !== walker.y) {
+        if (nextX !== walker.x) walker.setFlipX(nextX < walker.x)
+        walker.setPosition(nextX, nextY)
+        if (this.motion) walker.play('hero-walk', true)
+        this.interact()
+        return
+      }
+    }
+    if (this.motion && walker.anims.currentAnim?.key === 'hero-walk') setIdle(walker, this.motion)
+  }
+
+  private canStandAt(x: number, y: number) {
+    return this.area === 'bar' || !this.furniture.some(furniture => furniture.contains(x, y))
+  }
+
+  private inReach(object: TavernObject, margin = 0) {
+    const horizontal = Math.abs(this.walker.x - object.x) - object.width / 2
+    if (horizontal <= margin && Math.abs(this.walker.y - object.foot) <= approachDepth + margin) return true
+    if (this.area === 'bar') return false
+    const vertical = Math.abs(this.walker.y - object.y) - object.height / 2
+    return Math.hypot(Math.max(0, horizontal), Math.max(0, vertical)) <= furnitureReach + margin
+  }
+
+  private interact(target?: TavernObject) {
+    for (const object of this.areaObjects) {
+      if (!this.inReach(object, approachResetMargin)) this.approached.delete(object.id)
+    }
+    const object = target ?? this.areaObjects.find(object => !this.approached.has(object.id) && this.inReach(object))
+    if (!object) return
+    this.approached.add(object.id)
+    this.setDirection(0, 0)
+    setIdle(this.walker, this.motion)
+    // Doors and stairs can stop this scene. Let Phaser finish updating its tweens first.
+    if (!this.pendingInteraction) this.game.events.once(Phaser.Core.Events.POST_STEP, this.finishInteraction, this)
+    this.pendingInteraction = object.id
+  }
+
+  private finishInteraction() {
+    const object = this.pendingInteraction
+    this.pendingInteraction = undefined
+    if (object && this.sys.isActive()) this.game.events.emit('canvas-action', 'tavern:' + object)
+  }
+
   private walkOnFloor(pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) {
-    const floorTop = this.biome === 'volcano' ? (this.area === 'room' ? 197 : 226) : this.area === 'room' ? 218 : 246
-    if (hits.length || pointer.y < floorTop) return
-    const x = Phaser.Math.Clamp(pointer.x, 40, 728)
-    const y = Phaser.Math.Clamp(pointer.y, floorTop, 388)
-    if (this.area === 'room' && this.furniture.some(furniture => furniture.contains(x, y))) return
-    this.walkTo(x, y)
+    if (hits.length || pointer.y < this.floorTop) return
+    const x = Phaser.Math.Clamp(pointer.x, floorLeft, floorRight)
+    const y = Phaser.Math.Clamp(pointer.y, this.floorTop, floorBottom)
+    if (!this.canStandAt(x, y)) return
+    this.walkTo(x, y, () => this.interact())
+  }
+
+  private stopWalk() {
+    this.walk?.stop()
+    this.walk = undefined
   }
 
   private walkTo(x: number, y: number, arrive?: () => void) {
     const walker = this.walker
-    this.walk?.stop()
+    this.stopWalk()
+    this.direction = { x: 0, y: 0 }
     const direct = new Phaser.Geom.Line(walker.x, walker.y, x, y)
     const blocked = this.area === 'room' &&
       this.furniture.some(furniture => Phaser.Geom.Intersects.LineToRectangle(direct, furniture))

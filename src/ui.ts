@@ -328,6 +328,7 @@ export class GameUI {
   }
 
   private openTavern(area: TavernArea) {
+    this.clearMovement()
     if (this.screen === 'tavern') this.game.scene.stop('Tavern')
     else {
       this.restedAtHearth = false
@@ -351,6 +352,7 @@ export class GameUI {
 
   private returnWorld(notice = '', respawn = false) {
     if (this.screen === 'battle') this.world.allowRetreat()
+    if (this.screen === 'tavern') this.clearMovement()
     const scene = this.overlayScene
     if (scene) {
       this.game.scene.stop(scene)
@@ -732,6 +734,7 @@ export class GameUI {
 
   private useTavernObject(object: string) {
     if (!tavernObjects(this.tavernArea).some(entry => entry.id === object)) return
+    this.clearMovement()
     this.tavernMenu = undefined
     this.notice = ''
     switch (object) {
@@ -823,7 +826,8 @@ export class GameUI {
 
   private updateDirection() {
     const held = new Set(this.heldMovement.values())
-    this.world.setDirection(
+    const scene = this.screen === 'tavern' ? this.tavernScene : this.world
+    scene.setDirection(
       Number(held.has('right')) - Number(held.has('left')),
       Number(held.has('down')) - Number(held.has('up')),
     )
@@ -854,11 +858,12 @@ export class GameUI {
       return
     }
     let action: string | undefined
-    if (this.screen === 'world') {
+    if (this.screen === 'world' || this.screen === 'tavern') {
       const direction = keys[event.key.toLowerCase()] ?? keys[event.key]
       if (!direction) return
       event.preventDefault()
       if (!event.repeat) {
+        if (this.screen === 'tavern' && this.tavernMenu) this.run('close-inventory')
         this.heldMovement.set(event.code || event.key, direction)
         this.updateDirection()
       }
@@ -925,7 +930,8 @@ export class GameUI {
       controls.dataset.screen = this.screen
       controls.innerHTML = this.screen === 'world' ? `<span>Стрелки, WASD или касание карты</span>
         <div class="directions" aria-label="Движение">${[['left', 'Влево', '←'], ['up', 'Вверх', '↑'], ['down', 'Вниз', '↓'], ['right', 'Вправо', '→']].map(([key, title, symbol]) =>
-          `<button type="button" data-action="${key}" aria-label="${title}">${symbol}</button>`).join('')}</div>` : ''
+          `<button type="button" data-action="${key}" aria-label="${title}">${symbol}</button>`).join('')}</div>` :
+        this.screen === 'tavern' ? '<span>Стрелки, WASD или касание пола</span>' : ''
     }
     get('panel').innerHTML = this.panelContent(actions, inventory)
     const busy = this.animating || !!this.travelRequest
