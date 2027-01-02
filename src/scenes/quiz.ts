@@ -37,7 +37,11 @@ export default class Quiz extends Phaser.Scene {
     else if (compare && !question.practice) this.text(center, 91, 'Одна попытка', 21).setOrigin(.5)
     this.equation = this.text(center, compare ? 142 : 112, '', 50, accent).setOrigin(.5)
     if (compare) {
-      compareKeys.forEach(({ label, action }, i) => this.key(center + (i - 1) * 112, 262, 102, 96, label, action, 49))
+      compareKeys.forEach(({ label, action, arrows }, i) => {
+        const x = center + (i - 1) * 112
+        this.key(x, 262, 102, 96, label, action, 49)
+        this.text(x, 293, arrows, 18, accent).setOrigin(.5)
+      })
     } else {
       numberKeys.forEach(({ label, action }, i) => {
         const x = 70 + (i % 4) * 91

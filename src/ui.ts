@@ -835,9 +835,14 @@ export class GameUI {
       }
       return
     }
-    else if (this.choosingSpell && /^[1-9]$/.test(event.key)) action = this.knownSpells[Number(event.key) - 1]
-    else if (this.question?.task.skill === 'compare' && ['<', '=', '>'].includes(event.key)) action = 'answer:' + event.key
-    else if (this.question && this.question.task.skill !== 'compare') {
+    if (this.choosingSpell && /^[1-9]$/.test(event.key)) action = this.knownSpells[Number(event.key) - 1]
+    else if (this.question?.task.skill === 'compare') {
+      const answer = compareKeys.find(key => key.label === event.key || key.shortcuts.includes(event.key))
+      if (!answer) return
+      event.preventDefault()
+      if (!event.repeat) this.run(answer.action)
+      return
+    } else if (this.question) {
       if (/^[0-9]$/.test(event.key)) action = 'digit:' + event.key
       if (event.key === 'Backspace') action = 'erase'
       if (event.key === 'Enter' && this.question.value &&

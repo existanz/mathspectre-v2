@@ -58,9 +58,9 @@ export function multiplicationHint({ a, b }: Task) {
 }
 
 export const compareKeys = [
-  { label: '<', action: 'answer:<' },
-  { label: '=', action: 'answer:=' },
-  { label: '>', action: 'answer:>' },
+  { label: '<', action: 'answer:<', shortcuts: ['ArrowLeft'], arrows: '←' },
+  { label: '=', action: 'answer:=', shortcuts: ['ArrowUp', 'ArrowDown'], arrows: '↑ / ↓' },
+  { label: '>', action: 'answer:>', shortcuts: ['ArrowRight'], arrows: '→' },
 ]
 
 export const numberKeys = [
